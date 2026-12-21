@@ -1,0 +1,15 @@
+.gradle/
+.kotlin/
+.idea/
+**/build/
+*.iml
+.DS_Store
+local.properties
+*.jks
+*.keystore
+*.apk
+*.sqlite*
+*.p12
+password.txt
+*.pem
+*.key

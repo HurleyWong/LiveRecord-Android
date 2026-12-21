@@ -1,0 +1,107 @@
+package com.hurleywong.liverecord
+
+import android.app.Application
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.runtime.*
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.*
+
+class Journal(app: Application) : AndroidViewModel(app) {
+    val db = Library(app)
+    private val prefs = app.getSharedPreferences("appearance",0)
+    var theme by mutableIntStateOf(prefs.getInt("theme",0))
+    var tab by mutableIntStateOf(0)
+    val album get() = tab == 1
+    var wall by mutableStateOf(prefs.getBoolean("wall0", false))
+    var ascending by mutableStateOf(false)
+    var query by mutableStateOf("")
+    var filter by mutableStateOf("")
+    var selected by mutableStateOf<Long?>(null)
+    var entries by mutableStateOf(emptyList<Entry>())
+    var draft by mutableStateOf<Entry?>(null)
+    var newImage by mutableStateOf<ByteArray?>(null)
+    var removePhoto by mutableStateOf(false)
+    var busy by mutableStateOf(false)
+    var revision by mutableIntStateOf(0)
+    var stats by mutableStateOf(false)
+
+    init { runJob { reload() } }
+
+    fun appearance(i: Int) {
+        theme = i
+        prefs.edit().putInt("theme",i).apply()
+    }
+    fun toggleWall() {
+        wall = !wall
+        prefs.edit().putBoolean("wall$tab",wall).apply()
+    }
+    fun switch(i: Int) {
+        if (busy || draft != null) return
+        tab = i
+        selected = null
+        stats = false
+        query = ""
+        filter = ""
+        wall = prefs.getBoolean("wall$i",false)
+    }
+    fun edit(e: Entry?) {
+        draft = e
+        newImage = null
+        removePhoto = false
+    }
+    fun notifyUser(message: String) = Toast.makeText(getApplication(),message,Toast.LENGTH_SHORT).show()
+    private fun runJob(action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        viewModelScope.launch {
+            try { action() }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { notifyUser("操作失败，请检查文件格式和存储空间") }
+            finally { busy = false }
+        }
+    }
+    private suspend fun reload() {
+        entries = withContext(Dispatchers.IO) { db.all() }
+        revision++
+    }
+    fun save() {
+        val e = draft ?: return
+        e.error()?.let { notifyUser(it); return }
+        runJob {
+            val key = withContext(Dispatchers.IO) {
+                db.save(e.copy(title=e.title.trim(),city=e.city.trim(),artist=e.artist.trim()), newImage, removePhoto)
+            }
+            edit(null)
+            selected = key
+            filter = ""
+            query = ""
+            reload()
+        }
+    }
+    fun delete(e: Entry) = runJob {
+        withContext(Dispatchers.IO) { db.delete(e) }
+        selected = null
+        reload()
+    }
+    fun pick(uri: Uri) = runJob {
+        newImage = withContext(Dispatchers.IO) { readPicture(getApplication(),uri) }
+        removePhoto = false
+    }
+    fun backup(uri: Uri) = runJob {
+        withContext(Dispatchers.IO) { db.exportTo(uri) }
+        notifyUser("备份已导出")
+    }
+    fun restore(uri: Uri) = runJob {
+        val n = withContext(Dispatchers.IO) { db.merge(uri) }
+        reload()
+        notifyUser("已导入 $n 条，重复记录已跳过")
+    }
+    fun share(e: Entry) = runJob {
+        val app = getApplication<Application>()
+        val intent = withContext(Dispatchers.IO) { makeCard(app,e,db.image(e)) }
+        app.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    override fun onCleared() { db.close() }
+}
