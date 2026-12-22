@@ -4,6 +4,10 @@ import android.content.*
 import androidx.core.graphics.createBitmap
 import android.graphics.*
 import android.net.Uri
+import androidx.core.graphics.withTranslation
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -45,16 +49,44 @@ fun readPicture(ctx: Context, uri: Uri): ByteArray {
     }
 }
 
+// Use Android shaping and line breaking for mixed scripts, punctuation and emoji.
+// Preserve the complete title, then grow the ticket and move the stub below it.
+internal fun cardTitle(title: String): StaticLayout {
+    val ink = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.rgb(23,33,43)
+        typeface = Typeface.DEFAULT_BOLD
+    }
+    val text = title.replace(Regex("""[\r\n]+""")," ")
+    var size = 66
+    while (true) {
+        ink.textSize = size.toFloat()
+        val block = StaticLayout.Builder.obtain(text,0,text.length,ink,848)
+            .apply {
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED)
+                }
+            }
+            .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
+            .setIncludePad(true)
+            .setLineSpacing(4f,1f)
+            .build()
+        if (block.lineCount <= 2 || size <= 42) return block
+        size -= 4
+    }
+}
+
 // Only information printed on the card leaves the app. Omit seat, costs and notes.
 fun makeCard(ctx: Context, e: Entry, bytes: ByteArray?): Intent {
-    val bitmap = createBitmap(1080,1440)
+    val title = cardTitle(e.title)
+    val extra = (title.height - 88).coerceAtLeast(0)
+    val bitmap = createBitmap(1080,1440 + extra)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     val accent = Color.rgb(29,143,215)
     val ink = Color.rgb(23,33,43)
     canvas.drawColor(accent)
     paint.color = Color.rgb(255,255,255)
-    canvas.drawRoundRect(60f,60f,1020f,1380f,44f,44f,paint)
+    canvas.drawRoundRect(60f,60f,1020f,1380f + extra,44f,44f,paint)
     fun line(s: String, y: Float, size: Float, color: Int = ink, bold: Boolean = false) {
         paint.color = color
         paint.textSize = size
@@ -69,7 +101,8 @@ fun makeCard(ctx: Context, e: Entry, bytes: ByteArray?): Intent {
     val w = art.width*scale/2
     val h = art.height*scale/2
     canvas.drawBitmap(art,null,RectF(540-w,510-h,540+w,510+h),paint)
-    line(e.title,915f,66f,ink,true)
+    canvas.withTranslation(116f,850f) { title.draw(this) }
+    canvas.translate(0f,extra.toFloat())
     line(e.artist.ifBlank { e.category },995f,42f)
     paint.color = accent
     for (i in 0..40) canvas.drawCircle(120f+i*21,1060f,4f,paint)

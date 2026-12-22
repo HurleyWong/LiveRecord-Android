@@ -1,7 +1,5 @@
 package com.hurleywong.liverecord
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
@@ -16,12 +14,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.*
 import androidx.compose.ui.unit.*
-import java.time.LocalDate
-import java.time.LocalTime
 
 @Composable private fun Field(label:String,value:String,multi:Boolean=false,amount:Boolean=false,set:(String)->Unit) {
     val bad=amount && !validPrice(value) && !value.endsWith(".")
@@ -63,12 +58,14 @@ import java.time.LocalTime
 @Composable fun Editor(vm:Journal,back:()->Unit) {
     val e=vm.draft ?: return
     if(vm.importOpen) ImportDialog(vm,e)
-    val ctx=LocalContext.current
+    vm.dateChoice?.let { choice ->
+        DateSheet(choice,{vm.dateChoice=null}) { selected ->
+            vm.draft=e.copy(date=selected)
+            vm.dateChoice=null
+        }
+    }
     val pick=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){ it?.let(vm::pick) }
     val album=e.album
-    val date=e.date?.toLocalDate() ?: LocalDate.now()
-    val time=e.date?.toLocalTime() ?: LocalTime.MIDNIGHT
-    val picker=if(night) R.style.PickerDark else R.style.PickerLight
     Column(Modifier.fillMaxSize()) {
         Bar((if(e.id==0L)"添加" else "编辑")+if(album)"专辑" else "演出",back) {
             Tool(Icons.Rounded.Check,"保存",colors.primary){vm.save()}
@@ -103,15 +100,10 @@ import java.time.LocalTime
                 }
             }
             Block {
-                Cell(if(album)"发行日期" else "演出日期",value=e.date?.toLocalDate()?.toString()?:"选择日期") {
-                    DatePickerDialog(ctx,picker,{_,y,m,d->vm.draft=e.copy(date=LocalDate.of(y,m+1,d).atTime(time))},
-                        date.year,date.monthValue-1,date.dayOfMonth).show()
+                Cell(if(album)"发行日期" else "演出时间",value=e.whenText.ifBlank{"选择日期"}) {
+                    vm.dateChoice=DateChoice(e)
                 }
                 if(!album) {
-                    Line()
-                    Cell("开始时间",value=time.toString().take(5)) {
-                        TimePickerDialog(ctx,picker,{_,h,m->vm.draft=e.copy(date=date.atTime(h,m))},time.hour,time.minute,true).show()
-                    }
                     Line()
                     Choose("演出类型",categories,e.category){vm.draft=e.copy(category=it)}
                 } else if(e.date!=null) TextButton({vm.draft=e.copy(date=null)},Modifier.padding(start=6.dp)){Text("清除日期")}

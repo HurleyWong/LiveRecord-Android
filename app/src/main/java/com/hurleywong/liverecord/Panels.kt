@@ -12,6 +12,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -27,19 +29,23 @@ import java.time.LocalDate
         verticalArrangement=Arrangement.spacedBy(12.dp),horizontalAlignment=Alignment.CenterHorizontally,content=content)
 }
 
-@Composable private fun Info(icon:ImageVector,label:String,value:String) {
+@Composable private fun Info(icon:ImageVector,label:String,value:String,openMap:(()->Unit)?=null) {
     if(value.isBlank()) return
-    Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),
+    val link=if(openMap==null) Modifier else Modifier.clickable(
+        role=Role.Button,onClickLabel="在地图中查看",onClick=openMap)
+    Row(Modifier.fillMaxWidth().then(link).padding(horizontal=18.dp,vertical=10.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(17.dp)) {
-        Icon(icon,null,tint=colors.onSurfaceVariant)
-        Column(verticalArrangement=Arrangement.spacedBy(3.dp)) {
-            Text(value,fontSize=16.sp)
+        Icon(icon,null,tint=if(openMap==null)colors.onSurfaceVariant else colors.primary)
+        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
+            Text(value,fontSize=16.sp,color=if(openMap==null)colors.onSurface else colors.primary)
             Muted(label)
         }
+        if(openMap!=null) Icon(Icons.Rounded.OpenInNew,null,Modifier.size(19.dp),tint=colors.primary)
     }
 }
 
 @Composable fun Details(vm:Journal,e:Entry,wide:Boolean,back:()->Unit) = key(e.album,e.id) {
+    val context=LocalContext.current
     var delete by remember { mutableStateOf(false) }
     var zoom by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
@@ -73,7 +79,7 @@ import java.time.LocalDate
                         Info(Icons.Outlined.Event,if(e.album)"发行日期" else "演出时间",e.whenText)
                     }
                     if(!e.album) {
-                        Info(Icons.Outlined.LocationOn,"地点",e.location)
+                        Info(Icons.Outlined.LocationOn,"地点 · 在地图中查看",e.location){openVenue(context,e)}
                         Info(Icons.Outlined.ConfirmationNumber,"座位",e.seat)
                         Info(Icons.Outlined.Category,"类型",e.category)
                     }

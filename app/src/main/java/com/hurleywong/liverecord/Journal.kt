@@ -25,6 +25,7 @@ class Journal(app: Application) : AndroidViewModel(app) {
     var filter by mutableStateOf("")
     var selected by mutableStateOf<Long?>(null)
     var entries by mutableStateOf(emptyList<Entry>())
+    var dateChoice by mutableStateOf<DateChoice?>(null)
     var draft by mutableStateOf<Entry?>(null)
     var newImage by mutableStateOf<ByteArray?>(null)
     var removePhoto by mutableStateOf(false)
@@ -110,6 +111,7 @@ class Journal(app: Application) : AndroidViewModel(app) {
 
     fun edit(e: Entry?) {
         closeImport()
+        dateChoice = null
         draft = e
         newImage = null
         removePhoto = false

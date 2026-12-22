@@ -1,0 +1,7 @@
+NumberPicker.java
+Copyright (C) 2008 The Android Open Source Project
+Source: Telegram for Android, DrKLO/Telegram
+https://github.com/DrKLO/Telegram/blob/4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7/TMessagesProj/src/main/java/org/telegram/ui/Components/NumberPicker.java
+Modified for LiveRecord. Telegram-specific theming, scrolling helper,
+interpolation, haptics and accessibility dependencies were replaced with
+Android platform APIs. See Apache-2.0.txt for the file's license.

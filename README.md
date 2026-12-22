@@ -2,12 +2,27 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.3 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.3) · Android 8.0 及以上 · 本地 SQLite · 日常记录可离线使用，导入链接需要联网
+[下载 v0.0.4 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.4) · Android 8.0 及以上 · 本地 SQLite · 日常记录可离线使用，导入链接需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
+
+## 0.0.4 地图、分享和时间选择
+
+从 0.0.3 直接覆盖安装即可保留本地记录。
+
+- 在演出详情点「地点」，使用城市和场馆名称在地图应用中搜索。未安装兼容应用时会打开高德地图网页版。此操作只传递地点信息，无需定位权限。
+- 分享图片会自动调整标题字号、换行和图片高度，完整显示演唱会名称。座位、金额和备注仍不写入卡片。
+- 在编辑页点「演出时间」，滚动日期、小时和分钟。要补录往年的演出，可先点「选择年月日」。专辑的「发行日期」只显示年月日。点「确定」后记得保存记录。
+
+<p>
+  <img src="docs/time.png" height="400" alt="演出日期和时间滚轮">
+  <img src="docs/card.png" height="400" alt="完整显示中英文演唱会名称的分享图">
+</p>
+
+日期时间面板基于 [Telegram Android 的 NumberPicker](https://github.com/DrKLO/Telegram/blob/4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7/TMessagesProj/src/main/java/org/telegram/ui/Components/NumberPicker.java) 适配。来源、修改说明和许可见 [assets/licenses](app/src/main/assets/licenses)。
 
 ## 0.0.3 界面更新
 
@@ -68,7 +83,7 @@ adb shell am instrument -w com.hurleywong.liverecord.test/com.hurleywong.liverec
 ./gradlew assembleRelease
 ```
 
-设备测试使用独立的 checks.sqlite，覆盖增删改查、大图、导入、导出、重复项、损坏文件与分享卡片。发布构建生成未签名 APK。正式更新须用同一私钥经 apksigner 签名，并递增 versionCode。不要把签名文件、密码或个人数据库提交到仓库。
+设备测试使用独立的 checks.sqlite，覆盖增删改查、大图、导入、导出、重复项、损坏文件、地图查询参数与分享卡片长标题。发布构建生成未签名 APK。正式更新须用同一私钥经 apksigner 签名，并递增 versionCode。不要把签名文件、密码或个人数据库提交到仓库。
 
 
 可选的在线检查会访问四个平台的公开样例。若页面下架或网络不可用，检查可能失败。可在 LibraryChecks.kt 中换用有效编号。
