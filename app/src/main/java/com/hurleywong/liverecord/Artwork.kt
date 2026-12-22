@@ -50,10 +50,10 @@ fun makeCard(ctx: Context, e: Entry, bytes: ByteArray?): Intent {
     val bitmap = createBitmap(1080,1440)
     val canvas = Canvas(bitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    val purple = Color.rgb(84,57,178)
-    val ink = Color.rgb(32,25,53)
-    canvas.drawColor(purple)
-    paint.color = Color.rgb(251,248,241)
+    val accent = Color.rgb(29,143,215)
+    val ink = Color.rgb(23,33,43)
+    canvas.drawColor(accent)
+    paint.color = Color.rgb(255,255,255)
     canvas.drawRoundRect(60f,60f,1020f,1380f,44f,44f,paint)
     fun line(s: String, y: Float, size: Float, color: Int = ink, bold: Boolean = false) {
         paint.color = color
@@ -63,7 +63,7 @@ fun makeCard(ctx: Context, e: Entry, bytes: ByteArray?): Intent {
         val n = paint.breakText(t,true,820f,null)
         canvas.drawText(t.take(n) + if (n < t.length) "…" else "",116f,y,paint)
     }
-    line("LiveRecord   /   " + if (e.album) "ALBUM" else "LIVE PASS",160f,38f,purple,true)
+    line("LiveRecord   /   " + if (e.album) "ALBUM" else "LIVE PASS",160f,38f,accent,true)
     val art = bytes?.let { decode(it,1600) } ?: BitmapFactory.decodeResource(ctx.resources,R.drawable.app_icon)
     val scale = minOf(844f/art.width,600f/art.height)
     val w = art.width*scale/2
@@ -71,12 +71,12 @@ fun makeCard(ctx: Context, e: Entry, bytes: ByteArray?): Intent {
     canvas.drawBitmap(art,null,RectF(540-w,510-h,540+w,510+h),paint)
     line(e.title,915f,66f,ink,true)
     line(e.artist.ifBlank { e.category },995f,42f)
-    paint.color = purple
+    paint.color = accent
     for (i in 0..40) canvas.drawCircle(120f+i*21,1060f,4f,paint)
     listOf(60f,1020f).forEach { canvas.drawCircle(it,1060f,28f,paint) }
-    line(e.whenText,1165f,52f,purple,true)
+    line(e.whenText,1165f,52f,accent,true)
     line(if(e.album) e.status else e.location,1242f,40f)
-    line("★".repeat(e.rating),1320f,48f,purple)
+    line("★".repeat(e.rating),1320f,48f,accent)
     val folder = File(ctx.cacheDir,"cards").apply { mkdirs() }
     folder.listFiles()?.filter { it.lastModified() < System.currentTimeMillis()-86400000 }?.forEach { it.delete() }
     val file = File.createTempFile("LiveRecord-", ".png",folder)

@@ -10,7 +10,9 @@ import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Link
 
 @Composable
 fun ImportDialog(vm: Journal, draft: Entry) {
@@ -18,8 +20,10 @@ fun ImportDialog(vm: Journal, draft: Entry) {
     val keyboard = LocalSoftwareKeyboardController.current
     val album = draft.album
     AlertDialog(
-        onDismissRequest=vm::closeImport,
-        title={ Text(if(preview==null) "导入链接" else "${preview.source.platform.label} · 预览") },
+        onDismissRequest=vm::closeImport,shape=RoundedCornerShape(23.dp),
+        containerColor=colors.surfaceContainerHigh,
+        icon={if(preview==null) Glyph(Icons.Rounded.Link,tones[0],44.dp)},
+        title={ Title(if(preview==null) "导入链接" else "${preview.source.platform.label} · 预览") },
         text={
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -29,7 +33,9 @@ fun ImportDialog(vm: Journal, draft: Entry) {
                         vm.link=it.take(8192)
                         vm.linkError=""
                     },Modifier.fillMaxWidth(),minLines=3,maxLines=5,readOnly=vm.loadingLink,
-                        label={Text("粘贴链接或分享文字")},shape=RoundedCornerShape(14.dp))
+                        label={Text("粘贴链接或分享文字")},shape=RoundedCornerShape(14.dp),
+                        colors=OutlinedTextFieldDefaults.colors(unfocusedBorderColor=colors.outlineVariant,
+                            focusedBorderColor=colors.primary,unfocusedContainerColor=colors.surfaceVariant))
                     if(vm.loadingLink) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                         Text("正在读取详情和图片…")
@@ -43,7 +49,7 @@ fun ImportDialog(vm: Journal, draft: Entry) {
                     if(art!=null) {
                         Image(art,"导入图片",Modifier.height(138.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)))
                         Row(Modifier.fillMaxWidth().toggleable(vm.useOnlineImage){vm.useOnlineImage=it},verticalAlignment=Alignment.CenterVertically) {
-                            Checkbox(vm.useOnlineImage,null)
+                            Switch(vm.useOnlineImage,null)
                             Text(if(album)"  使用此封面" else "  使用此海报")
                         }
                     } else Muted("未获取到图片，可在编辑页手动选择。",lines=2)

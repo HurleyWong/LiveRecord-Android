@@ -6,117 +6,147 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.*
+import androidx.compose.foundation.text.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.unit.*
 import java.time.LocalDate
 import java.time.LocalTime
 
-@Composable fun Group(name: String, content: @Composable ColumnScope.() -> Unit) {
-    Surface(shape=shape,modifier=Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Title(name)
-            content()
-        }
-    }
-}
-
-@Composable fun Choices(options:List<String>, selected:String, pick:(String)->Unit) {
-    FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        options.forEach { s -> FilterChip(selected==s,{pick(s)},{Text(s)}) }
-    }
-}
-
 @Composable private fun Field(label:String,value:String,multi:Boolean=false,amount:Boolean=false,set:(String)->Unit) {
-    OutlinedTextField(value,set,Modifier.fillMaxWidth(),label={Text(label)},singleLine=!multi,
-        minLines=if(multi)3 else 1,shape=RoundedCornerShape(12.dp),
-        keyboardOptions=KeyboardOptions(keyboardType=if(amount)KeyboardType.Decimal else KeyboardType.Text),
-        isError=amount && value.isNotEmpty() && !validPrice(value) && !value.endsWith("."))
+    val bad=amount && !validPrice(value) && !value.endsWith(".")
+    BasicTextField(value,set,Modifier.fillMaxWidth(),singleLine=!multi,minLines=if(multi)3 else 1,
+        textStyle=TextStyle(fontSize=16.sp,color=if(bad)colors.error else colors.onSurface,lineHeight=22.sp),
+        cursorBrush=SolidColor(colors.primary),
+        keyboardOptions=KeyboardOptions(keyboardType=if(amount)KeyboardType.Decimal else KeyboardType.Text,
+            imeAction=if(multi)ImeAction.Default else ImeAction.Next),
+        decorationBox={field->
+            Column(Modifier.fillMaxWidth().heightIn(min=55.dp).padding(horizontal=18.dp,vertical=10.dp),
+                verticalArrangement=Arrangement.Center) {
+                if(value.isNotEmpty()) Muted(label,Modifier.padding(bottom=2.dp))
+                Box {
+                    if(value.isEmpty()) Text(label,color=colors.onSurfaceVariant,fontSize=16.sp)
+                    field()
+                }
+                if(bad) Text("请填写非负金额，最多两位小数",color=colors.error,fontSize=12.sp)
+            }
+        })
+}
+
+@Composable private fun Choose(title:String,options:List<String>,current:String,set:(String)->Unit) {
+    var open by remember { mutableStateOf(false) }
+    Cell(title,value=current,action={open=true})
+    if(open) AlertDialog(onDismissRequest={open=false},shape=bubble,containerColor=colors.surfaceContainerHigh,
+        title={Title(title)},text={
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                options.forEach { option->
+                    Row(Modifier.fillMaxWidth().clickable {set(option);open=false}.heightIn(min=48.dp),
+                        verticalAlignment=Alignment.CenterVertically) {
+                        Text(option,Modifier.weight(1f),color=if(current==option)colors.primary else colors.onSurface)
+                        if(current==option) Icon(Icons.Rounded.Check,"已选",tint=colors.primary)
+                    }
+                }
+            }
+        },confirmButton={TextButton({open=false}){Text("取消")}})
 }
 
 @Composable fun Editor(vm:Journal,back:()->Unit) {
-    val e = vm.draft ?: return
+    val e=vm.draft ?: return
     if(vm.importOpen) ImportDialog(vm,e)
-    val ctx = LocalContext.current
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::pick) }
-    val album = e.album
-    val date = e.date?.toLocalDate() ?: LocalDate.now()
-    val time = e.date?.toLocalTime() ?: LocalTime.MIDNIGHT
+    val ctx=LocalContext.current
+    val pick=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){ it?.let(vm::pick) }
+    val album=e.album
+    val date=e.date?.toLocalDate() ?: LocalDate.now()
+    val time=e.date?.toLocalTime() ?: LocalTime.MIDNIGHT
+    val picker=if(night) R.style.PickerDark else R.style.PickerLight
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick=back){Text("取消")}
-            Box(Modifier.weight(1f),contentAlignment=Alignment.Center) {
-                Title((if(e.id==0L)"添加" else "编辑") + if(album)"专辑" else "演出")
-            }
-            Button(onClick=vm::save,enabled=!vm.busy){Text("保存")}
+        Bar((if(e.id==0L)"添加" else "编辑")+if(album)"专辑" else "演出",back) {
+            Tool(Icons.Rounded.Check,"保存",colors.primary){vm.save()}
         }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp),
-            verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            FilledTonalButton({vm.importOpen=true},Modifier.fillMaxWidth().heightIn(min=48.dp)) {
-                Icon(Icons.Rounded.Link,null)
-                Text("导入链接",Modifier.padding(start=8.dp))
-            }
-            Group(if(album)"专辑信息" else "演出信息") {
-                Row(verticalAlignment=Alignment.CenterVertically) {
-                    Cover(vm,e,Modifier.size(78.dp,if(album)78.dp else 100.dp).clickable{pick.launch("image/*")},true)
-                    Column(Modifier.padding(start=10.dp)) {
-                        TextButton({pick.launch("image/*")}) {Text(if(album)"选择封面" else "选择海报")}
-                        if(vm.newImage!=null || (e.hasImage && !vm.removePhoto))
-                            TextButton({vm.newImage=null;vm.removePhoto=true}){Text("移除图片")}
+        Column(Modifier.fillMaxSize().background(colors.background).verticalScroll(rememberScrollState())
+            .padding(horizontal=12.dp).padding(top=12.dp,bottom=36.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Block {
+                Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=12.dp),
+                    verticalAlignment=Alignment.CenterVertically) {
+                    Cover(vm,e,Modifier.size(70.dp).clip(CircleShape).clickable{pick.launch("image/*")},edit=true)
+                    Column(Modifier.weight(1f).padding(start=16.dp)) {
+                        Text(if(album)"专辑封面" else "演出海报",fontSize=17.sp)
+                        Text(if((e.hasImage && !vm.removePhoto) || vm.newImage!=null)"更换图片" else "选择图片",
+                            Modifier.clickable{pick.launch("image/*")}.padding(vertical=7.dp),color=colors.primary,fontSize=14.sp)
                     }
+                    if(vm.newImage!=null || (e.hasImage && !vm.removePhoto))
+                        Tool(Icons.Outlined.Delete,"移除图片",colors.error){vm.newImage=null;vm.removePhoto=true}
                 }
-                Field(if(album)"专辑名称 *" else "演出名称 *",e.title){ vm.draft=e.copy(title=it) }
+                Line()
+                Cell("导入链接",Icons.Rounded.Link,tone=tones[0]){vm.importOpen=true}
+            }
+            Block(if(album)"专辑信息" else "演出信息") {
+                Field(if(album)"专辑名称 *" else "演出名称 *",e.title){vm.draft=e.copy(title=it)}
+                Line()
                 if(album) Field("艺术家 *",e.artist){vm.draft=e.copy(artist=it)}
                 else {
                     Field("城市 *",e.city){vm.draft=e.copy(city=it)}
+                    Line()
                     Field("场馆",e.venue){vm.draft=e.copy(venue=it)}
+                    Line()
                     Field("演员 / 阵容",e.artist){vm.draft=e.copy(artist=it)}
                 }
-                Muted(if(album)"发行日期" else "演出时间")
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({
-                        DatePickerDialog(ctx,{_,y,m,d->vm.draft=e.copy(date=LocalDate.of(y,m+1,d).atTime(time))},
-                            date.year,date.monthValue-1,date.dayOfMonth).show()
-                    }) {Text(e.date?.toLocalDate()?.toString()?:"选择日期")}
-                    if(!album) OutlinedButton({
-                        TimePickerDialog(ctx,{_,h,m->vm.draft=e.copy(date=date.atTime(h,m))},time.hour,time.minute,true).show()
-                    }) {Text(time.toString().take(5))}
-                    else if(e.date!=null) TextButton({vm.draft=e.copy(date=null)}){Text("清除日期")}
-                }
-                Choices(statuses(album),e.status){vm.draft=e.copy(status=it)}
             }
-            if(!album) Group("演出类型") {
-                Choices(categories,e.category){vm.draft=e.copy(category=it)}
-            } else Group("曲目") {
+            Block {
+                Cell(if(album)"发行日期" else "演出日期",value=e.date?.toLocalDate()?.toString()?:"选择日期") {
+                    DatePickerDialog(ctx,picker,{_,y,m,d->vm.draft=e.copy(date=LocalDate.of(y,m+1,d).atTime(time))},
+                        date.year,date.monthValue-1,date.dayOfMonth).show()
+                }
+                if(!album) {
+                    Line()
+                    Cell("开始时间",value=time.toString().take(5)) {
+                        TimePickerDialog(ctx,picker,{_,h,m->vm.draft=e.copy(date=date.atTime(h,m))},time.hour,time.minute,true).show()
+                    }
+                    Line()
+                    Choose("演出类型",categories,e.category){vm.draft=e.copy(category=it)}
+                } else if(e.date!=null) TextButton({vm.draft=e.copy(date=null)},Modifier.padding(start=6.dp)){Text("清除日期")}
+                Line()
+                Choose("状态",statuses(album),e.status){vm.draft=e.copy(status=it)}
+            }
+            if(album) Block("曲目") {
                 Field("每行一首",e.tracks,multi=true){vm.draft=e.copy(tracks=it)}
             }
-            Group(if(album)"购买信息" else "票务信息") {
+            Block(if(album)"购买信息" else "票务信息") {
                 if(!album) {
                     Field("座位号",e.seat){vm.draft=e.copy(seat=it)}
+                    Line()
                     Field("售卖票价（元）",e.face,amount=true){vm.draft=e.copy(face=it)}
+                    Line()
                 }
                 Field("实付金额（元）",e.price,amount=true){vm.draft=e.copy(price=it)}
-                if(!album) Field("其他费用（元）",e.extra,amount=true){vm.draft=e.copy(extra=it)}
+                if(!album) {
+                    Line()
+                    Field("其他费用（元）",e.extra,amount=true){vm.draft=e.copy(extra=it)}
+                }
             }
-            Group("我的评分") {
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    (1..5).forEach { n ->
+            Block("我的评分") {
+                Row(Modifier.padding(horizontal=6.dp).horizontalScroll(rememberScrollState())) {
+                    (1..5).forEach { n->
                         IconButton({vm.draft=e.copy(rating=if(e.rating==n)0 else n)}) {
-                            Icon(if(n<=e.rating) Icons.Rounded.Star else Icons.Rounded.StarBorder,"$n 星",
-                                tint=if(n<=e.rating) ColorStar else colors.outline)
+                            Icon(if(n<=e.rating)Icons.Rounded.Star else Icons.Rounded.StarBorder,"$n 星",
+                                Modifier.size(30.dp),tint=if(n<=e.rating)ColorStar else colors.outline)
                         }
                     }
                 }
+                Line()
                 Field("备注",e.notes,multi=true){vm.draft=e.copy(notes=it)}
             }
+            Button(vm::save,Modifier.fillMaxWidth().heightIn(min=50.dp),shape=bubble,enabled=!vm.busy){Text("保存",fontSize=16.sp)}
         }
     }
 }
-val ColorStar = androidx.compose.ui.graphics.Color(0xFFDE8626)

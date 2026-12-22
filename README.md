@@ -2,11 +2,24 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.2 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.2) · Android 8.0 及以上 · 本地 SQLite · 日常记录可离线使用，导入链接需要联网
+[下载 v0.0.3 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.3) · Android 8.0 及以上 · 本地 SQLite · 日常记录可离线使用，导入链接需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
+</p>
+
+## 0.0.3 界面更新
+
+参考 [Telegram Android 的新版导航](https://telegram.org/blog/crafting-android-design-and-more) 重新设计。保留 LiveRecord 的应用图标、数据结构与四个平台的链接导入。已安装 0.0.2 的用户可直接覆盖安装，无需卸载。
+
+- 底部导航切换票夹、专辑和设置，蓝色铅笔用来新建记录。
+- 顶部状态标签显示数量。轻触放大镜搜索，右上角「更多」可切换列表与封面墙、调整排序或打开统计。
+- 详情页点图片可看大图。编辑时点右上角对勾或底部「保存」完成修改。
+- 展开后左侧导航和列表保持可见，右侧可看详情、状态分布和支出。浅色、深色、跟随系统可在设置中切换。
+
+<p>
+  <img src="docs/stats.png" height="400" alt="内屏深色模式与演出统计">
 </p>
 
 ## 功能

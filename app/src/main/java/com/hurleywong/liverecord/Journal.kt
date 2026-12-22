@@ -16,6 +16,11 @@ class Journal(app: Application) : AndroidViewModel(app) {
     val album get() = tab == 1
     var wall by mutableStateOf(prefs.getBoolean("wall0", false))
     var ascending by mutableStateOf(false)
+    var searching by mutableStateOf(false)
+    fun endSearch() {
+        searching = false
+        query = ""
+    }
     var query by mutableStateOf("")
     var filter by mutableStateOf("")
     var selected by mutableStateOf<Long?>(null)
@@ -42,7 +47,7 @@ class Journal(app: Application) : AndroidViewModel(app) {
         tab = i
         selected = null
         stats = false
-        query = ""
+        endSearch()
         filter = ""
         wall = prefs.getBoolean("wall$i",false)
     }
@@ -132,9 +137,10 @@ class Journal(app: Application) : AndroidViewModel(app) {
                 db.save(e.copy(title=e.title.trim(),city=e.city.trim(),artist=e.artist.trim()), newImage, removePhoto)
             }
             edit(null)
+            stats = false
             selected = key
             filter = ""
-            query = ""
+            endSearch()
             reload()
         }
     }
