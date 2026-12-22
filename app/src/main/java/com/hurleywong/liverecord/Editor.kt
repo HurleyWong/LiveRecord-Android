@@ -43,6 +43,7 @@ import java.time.LocalTime
 
 @Composable fun Editor(vm:Journal,back:()->Unit) {
     val e = vm.draft ?: return
+    if(vm.importOpen) ImportDialog(vm,e)
     val ctx = LocalContext.current
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { it?.let(vm::pick) }
     val album = e.album
@@ -58,6 +59,10 @@ import java.time.LocalTime
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(14.dp),
             verticalArrangement=Arrangement.spacedBy(14.dp)) {
+            FilledTonalButton({vm.importOpen=true},Modifier.fillMaxWidth().heightIn(min=48.dp)) {
+                Icon(Icons.Rounded.Link,null)
+                Text("导入链接",Modifier.padding(start=8.dp))
+            }
             Group(if(album)"专辑信息" else "演出信息") {
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Cover(vm,e,Modifier.size(78.dp,if(album)78.dp else 100.dp).clickable{pick.launch("image/*")},true)

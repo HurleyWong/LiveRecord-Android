@@ -2,7 +2,7 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.1 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.1) · Android 8.0 及以上 · 本地 SQLite · 无需联网或注册
+[下载 v0.0.2 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.2) · Android 8.0 及以上 · 本地 SQLite · 日常记录可离线使用，导入链接需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
@@ -17,6 +17,19 @@
 - 调用系统分享面板发送图片。分享卡片省略座位、金额与备注。上传的原图若有票码，分享前请自行遮挡。
 - 设置可切换浅色、深色和系统外观，导入或导出本地备份。
 
+## 导入链接
+
+在票夹或专辑中添加、编辑记录时，点「导入链接」，粘贴详情页地址或含地址的分享文字，再点「解析」。预览时可选择是否使用图片。点「填入表单」后仍可修改，点「保存」才写入数据库。
+
+| 入口 | 支持的页面 | 可读取的字段 |
+| --- | --- | --- |
+| 票夹 | 大麦、秀动演出详情页 | 演出名称、阵容、城市、场馆、日期时间、海报 |
+| 专辑 | 豆瓣音乐、Apple Music 专辑页 | 专辑名称、艺术家、发行日期、曲目、封面 |
+
+解析只替换识别出的字段，保留座位、票价、评分和备注。已有图片时默认不替换。页面缺少年份时，应用保留原日期和时间并显示提示。多场次请核对实际购票时间。短链接请先在浏览器展开，复制含演出编号或专辑编号的完整地址。需要登录、验证或已下架的页面可能无法导入。
+
+应用在本机提取编号，点击解析后访问对应平台和图片服务。大麦等动态页面使用 Android System WebView。Apple Music 优先使用 [Apple 的公开查询接口](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/LookupExamples.html)，无需登录。应用不会将票夹、备注或备份上传到第三方服务器。
+
 ## OPPO Find N5
 
 按可用窗口宽度布局，低于 660 dp 时单栏导航，达到 660 dp 时左侧保留列表，右侧显示详情、统计或编辑器。编辑内容和当前选择通过 ViewModel 在窗口变化时保留。未保存草稿不会写入磁盘，强制停止应用前请先保存。
@@ -29,7 +42,7 @@
 2. 将副本传到 Android，打开「设置 → 导入备份或 iOS 数据库」，选择该文件。仅导入可信文件。
 3. 通过票夹和专辑核对数量，再用「导出备份」保存新副本。备份含原始图片和私人记录，未经加密。卸载应用会删除本地数据。
 
-导入读取 iOS 的 records 和 albums 表，按本机时区显示时间。合并保留现有内容，比较字段和图片，补齐重复记录的数量。已修改的记录可能被当作新记录。单张数据库图片最大 24 MiB。独立 watchlist 表、在线购票和音乐链接解析、MusicKit、会员支付未移植。本版没有会员数量限制。
+导入读取 iOS 的 records 和 albums 表，按本机时区显示时间。合并保留现有内容，比较字段和图片，补齐重复记录的数量。已修改的记录可能被当作新记录。单张数据库图片最大 24 MiB。独立 watchlist 表、MusicKit 播放与会员支付未移植。本版没有会员数量限制。
 
 ## 构建与测试
 
@@ -43,3 +56,10 @@ adb shell am instrument -w com.hurleywong.liverecord.test/com.hurleywong.liverec
 ```
 
 设备测试使用独立的 checks.sqlite，覆盖增删改查、大图、导入、导出、重复项、损坏文件与分享卡片。发布构建生成未签名 APK。正式更新须用同一私钥经 apksigner 签名，并递增 versionCode。不要把签名文件、密码或个人数据库提交到仓库。
+
+
+可选的在线检查会访问四个平台的公开样例。若页面下架或网络不可用，检查可能失败。可在 LibraryChecks.kt 中换用有效编号。
+
+```sh
+adb shell am instrument -w -e online true com.hurleywong.liverecord.test/com.hurleywong.liverecord.LibraryChecks
+```

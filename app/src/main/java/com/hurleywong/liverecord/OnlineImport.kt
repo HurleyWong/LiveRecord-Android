@@ -1,0 +1,171 @@
+package com.hurleywong.liverecord
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.view.View
+import android.webkit.*
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import org.json.JSONTokener
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.net.URL
+import javax.net.ssl.HttpsURLConnection
+import kotlin.coroutines.resume
+
+data class Preview(val source: Source, val data: Parsed, val picture: ByteArray?)
+
+class OnlineImport(private val context: Context) {
+    suspend fun load(source: Source): Preview = withContext(Dispatchers.IO) {
+        val parsed = when(source.platform) {
+            Platform.APPLE -> optional { lookup(source) } ?: staticPage(source)
+            Platform.SHOW -> optional { staticPage(source) } ?: rendered(source)
+            Platform.DAMAI -> rendered(source)
+            Platform.DOUBAN -> staticPage(source)
+        } ?: throw IOException("No matching detail page")
+        ensureActive()
+        val image = optional {
+            if (!source.allowsImage(parsed.image)) return@optional null
+            val bytes = fetch(parsed.image, 8*1024*1024,source)
+            val bitmap = decode(bytes,1600) ?: return@optional null
+            try {
+                ByteArrayOutputStream().use {
+                    if(bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,it)) it.toByteArray() else null
+                }
+            } finally { bitmap.recycle() }
+        }
+        Preview(source,parsed,image)
+    }
+
+    private inline fun <T> optional(action: () -> T): T? = try { action() }
+        catch(e: CancellationException) { throw e }
+        catch(_: Exception) { null }
+
+    private suspend fun staticPage(source: Source): Parsed? =
+        PageParser.read(source,fetch(source.page,5*1024*1024).toString(Charsets.UTF_8))
+
+    private suspend fun lookup(source: Source): Parsed? {
+        val url = "https://itunes.apple.com/lookup?id=${source.id}&entity=song&country=${source.country}&limit=200"
+        return parseLookup(source,fetch(url,4*1024*1024).toString(Charsets.UTF_8))
+    }
+
+    internal fun parseLookup(source: Source, body: String): Parsed? {
+        val results = JSONObject(body).getJSONArray("results")
+        val rows = (0 until results.length()).map { results.getJSONObject(it) }
+            .filter { it.optString("collectionId") == source.id }
+        val album = rows.firstOrNull { it.optString("wrapperType")=="collection" } ?: return null
+        val songs = rows.filter { it.optString("kind")=="song" }
+            .sortedWith(compareBy({it.optInt("discNumber")},{it.optInt("trackNumber")}))
+            .map { it.optString("trackName") }.filter(String::isNotBlank)
+        return Parsed(album.getString("collectionName"),album.optString("artistName"),
+            dateText=album.optString("releaseDate").take(10),tracks=songs,
+            image=album.optString("artworkUrl100").replace("100x100bb","600x600bb"))
+    }
+
+    private suspend fun fetch(address: String, max: Int, imageFor: Source? = null): ByteArray {
+        var url = URL(address)
+        repeat(4) {
+            currentCoroutineContext().ensureActive()
+            val connection = url.openConnection() as HttpsURLConnection
+            try {
+                connection.instanceFollowRedirects = false
+                connection.connectTimeout = 6000
+                connection.readTimeout = 8000
+                connection.setRequestProperty("User-Agent","Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
+                connection.setRequestProperty("Accept-Language","zh-CN,zh;q=0.9")
+                if(imageFor!=null) connection.setRequestProperty("Referer",imageFor.page)
+                when(connection.responseCode) {
+                    in 301..308 -> {
+                        val next = URL(url,connection.getHeaderField("Location") ?: throw IOException())
+                        if (next.protocol!="https" || next.userInfo!=null || next.port !in listOf(-1,443) ||
+                            (next.host != url.host && imageFor?.allowsImage(next.toString())!=true)) throw IOException()
+                        url = next
+                    }
+                    200 -> {
+                        if(connection.contentLengthLong>max) throw IOException()
+                        return connection.inputStream.use { input ->
+                            val out = ByteArrayOutputStream()
+                            val buffer = ByteArray(16384)
+                            while(true) {
+                                currentCoroutineContext().ensureActive()
+                                val n = input.read(buffer)
+                                if(n<0) break
+                                if(out.size()+n>max) throw IOException()
+                                out.write(buffer,0,n)
+                            }
+                            out.toByteArray()
+                        }
+                    }
+                    else -> throw IOException("HTTP ${connection.responseCode}")
+                }
+            } finally { connection.disconnect() }
+        }
+        throw IOException("Redirect limit")
+    }
+
+    // A disposable WebView renders ticket sites which provide only a JavaScript shell.
+    // Never expose an Android bridge or load a caller-supplied URL.
+    @SuppressLint("SetJavaScriptEnabled")
+    private suspend fun rendered(source: Source): Parsed? = withContext(Dispatchers.Main) {
+        val view = WebView(context.applicationContext)
+        val host = URL(source.mobile).host
+        var failed = false
+        try {
+            view.settings.apply {
+                allowFileAccess = false
+                allowContentAccess = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                loadsImagesAutomatically = false
+            }
+            view.webViewClient = object: WebViewClient() {
+                override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean =
+                    req.url.scheme!="https" || req.url.host!=host || req.url.port !in listOf(-1,443)
+                override fun onReceivedError(v: WebView, req: WebResourceRequest, error: WebResourceError) {
+                    if(req.isForMainFrame) failed=true
+                }
+                override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    failed=true
+                    return true
+                }
+            }
+            view.measure(View.MeasureSpec.makeMeasureSpec(1080,View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(2200,View.MeasureSpec.EXACTLY))
+            view.layout(0,0,1080,2200)
+            view.loadUrl(source.mobile)
+            var last: Parsed? = null
+            repeat(25) {
+                delay(600)
+                if(failed) return@withContext null
+                val raw = suspendCancellableCoroutine<String?> { continuation ->
+                    view.evaluateJavascript(EXTRACT) { continuation.resume(it) }
+                }
+                if(raw.isNullOrEmpty() || raw=="null") return@repeat
+                val result = withContext(Dispatchers.Default) parse@{
+                    val fragment = JSONTokener(raw).nextValue() as? String ?: return@parse null
+                    PageParser.read(source,fragment)
+                } ?: return@repeat
+                if(result==last && result.dateText.isNotEmpty() && result.venue.isNotEmpty()) return@withContext result
+                last=result
+            }
+            last
+        } finally { view.destroy() }
+    }
+
+    private companion object {
+        const val EXTRACT = """(function(){
+          const q = '.title-container-title,.bui-show-title,.perform__title,.notice-overflow,.show-time,.bui-show-city-services-address-title,.bui-show-attention-card-title-desc,.dm-single-card-section-text,.pic-container-pic,.title,.time,.site-name,.name,.poster';
+          const nodes = Array.from(document.querySelectorAll(q)).slice(0,60);
+          if(!nodes.length) return null;
+          return nodes.map(n=>{
+            const copy=n.cloneNode(true);
+            if(n.matches('.pic-container-pic,.poster')) {
+              const el=n.querySelector('uni-image div')||n;
+              copy.style.backgroundImage=getComputedStyle(el).backgroundImage;
+            }
+            return copy.outerHTML.slice(0,12000);
+          }).join('').slice(0,180000);
+        })()"""
+    }
+}

@@ -12,6 +12,7 @@ fun decode(bytes: ByteArray, limit: Int): Bitmap? {
     val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)
     opts.inJustDecodeBounds = false
+    opts.inSampleSize = 1
     while (maxOf(opts.outWidth,opts.outHeight) / opts.inSampleSize > limit)
         opts.inSampleSize *= 2
     return BitmapFactory.decodeByteArray(bytes,0,bytes.size,opts)

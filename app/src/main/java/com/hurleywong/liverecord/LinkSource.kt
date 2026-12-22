@@ -1,0 +1,85 @@
+package com.hurleywong.liverecord
+
+import java.net.URI
+import java.time.LocalDate
+import java.time.LocalTime
+
+enum class Platform(val label: String, val album: Boolean, val images: List<String>) {
+    DAMAI("大麦",false,listOf("alicdn.com","damai.cn","damai.com.cn")),
+    SHOW("秀动",false,listOf("showstart.com","showstart.cn")),
+    DOUBAN("豆瓣音乐",true,listOf("doubanio.com","douban.com")),
+    APPLE("Apple Music",true,listOf("mzstatic.com"))
+}
+
+fun String.inDomain(domain: String) = equals(domain,true) || endsWith(".$domain",true)
+
+data class Source(val platform: Platform, val id: String, val country: String = "cn") {
+    val page get() = when(platform) {
+        Platform.DAMAI -> "https://m.damai.cn/shows/item.html?itemId=$id"
+        Platform.SHOW -> "https://www.showstart.com/event/$id"
+        Platform.DOUBAN -> "https://music.douban.com/subject/$id/"
+        Platform.APPLE -> "https://music.apple.com/$country/album/$id"
+    }
+    val mobile get() = if(platform == Platform.SHOW)
+        "https://wap.showstart.com/pages/activity/detail/detail?activityId=$id" else page
+
+    fun allowsImage(url: String): Boolean = runCatching {
+        val u = URI(url)
+        u.scheme == "https" && u.userInfo == null && u.port in listOf(-1,443) &&
+            platform.images.any { u.host?.inDomain(it) == true }
+    }.getOrDefault(false)
+
+    companion object {
+        // Only a validated numeric ID and storefront are retained from a shared message.
+        private val links = Regex("""https?://[^\s<>"'【】，。！？、（）]+""",RegexOption.IGNORE_CASE)
+        private val number = Regex("""[1-9]\d{0,18}""")
+        fun find(text: String, album: Boolean): Source? = links.findAll(text.take(8192))
+            .mapNotNull { parse(it.value.trimEnd('.',',',')',']','!',';','；','：')) }
+            .firstOrNull { it.platform.album == album }
+
+        private fun parse(link: String): Source? {
+            val u = runCatching { URI(link) }.getOrNull() ?: return null
+            val host = u.host?.lowercase() ?: return null
+            if (u.userInfo != null || u.port !in listOf(-1,443,80)) return null
+            val path = u.path.trim('/').split('/')
+            fun param(key: String) = u.rawQuery.orEmpty().split('&')
+                .firstOrNull { it.substringBefore('=').equals(key,true) }
+                ?.substringAfter('=')?.takeIf(number::matches)
+            val last = path.last().removePrefix("id").takeIf(number::matches)
+            return when {
+                host.inDomain("damai.cn") ->
+                    (param("itemId") ?: param("id") ?: path.firstOrNull(number::matches))?.let { Source(Platform.DAMAI,it) }
+                host.inDomain("showstart.com") ->
+                    (param("activityId") ?: last?.takeIf { path.first()=="event" })?.let { Source(Platform.SHOW,it) }
+                host == "music.douban.com" && path.first()=="subject" ||
+                    host=="m.douban.com" && path.take(2)==listOf("music","subject") ->
+                    last?.let { Source(Platform.DOUBAN,it) }
+                host=="music.apple.com" && path.getOrNull(1)=="album" && path.first().matches(Regex("[A-Za-z]{2}")) ->
+                    last?.let { Source(Platform.APPLE,it,path.first().lowercase()) }
+                else -> null
+            }
+        }
+    }
+}
+
+data class Parsed(
+    val title: String, val artist: String = "", val city: String = "", val venue: String = "",
+    val dateText: String = "", val tracks: List<String> = emptyList(), val image: String = ""
+) {
+    private val dayMatch = Regex("""(?<!\d)(\d{4})[年./-](\d{1,2})[月./-](\d{1,2})(?!\d)""").find(dateText)
+    val day = dayMatch?.destructured?.let { (y,m,d) ->
+        runCatching { LocalDate.of(y.toInt(),m.toInt(),d.toInt()) }.getOrNull()
+    }
+    val time = dayMatch?.let {
+        Regex("""^[日\sT（(]*(?:(?:周|星期)[一二三四五六日天][)）]?)?\s*(\d{1,2})[:：](\d{2})""")
+            .find(dateText.substring(it.range.last+1))?.destructured?.let { (h,m) ->
+                runCatching { LocalTime.of(h.toInt(),m.toInt()) }.getOrNull()
+            }
+    }
+    fun applyTo(e: Entry): Entry = e.copy(
+        title=title.ifBlank { e.title }, artist=artist.ifBlank { e.artist },
+        city=city.ifBlank { e.city }, venue=venue.ifBlank { e.venue },
+        date=day?.atTime(if(e.album) LocalTime.MIDNIGHT else time ?: e.date?.toLocalTime() ?: LocalTime.of(19,30)) ?: e.date,
+        tracks=tracks.joinToString("\n").ifBlank { e.tracks }
+    )
+}

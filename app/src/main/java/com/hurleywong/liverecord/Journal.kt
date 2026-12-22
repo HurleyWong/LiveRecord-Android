@@ -46,7 +46,65 @@ class Journal(app: Application) : AndroidViewModel(app) {
         filter = ""
         wall = prefs.getBoolean("wall$i",false)
     }
+    var importOpen by mutableStateOf(false)
+    var link by mutableStateOf("")
+    var preview by mutableStateOf<Preview?>(null)
+    var linkError by mutableStateOf("")
+    var loadingLink by mutableStateOf(false)
+    var useOnlineImage by mutableStateOf(false)
+    private var linkJob: Job? = null
+
+    fun closeImport() {
+        linkJob?.cancel()
+        linkJob = null
+        loadingLink = false
+        importOpen = false
+        link = ""
+        preview = null
+        linkError = ""
+    }
+
+    fun parseLink() {
+        val e = draft ?: return
+        if (loadingLink) return
+        val source = Source.find(link,e.album)
+        if (source == null) {
+            linkError = if(e.album) "请粘贴豆瓣音乐或 Apple Music 专辑详情页链接。"
+                else "请粘贴带有演出编号的大麦或秀动详情页链接。短链接请先在浏览器中展开。"
+            return
+        }
+        linkError = ""
+        loadingLink = true
+        linkJob = viewModelScope.launch {
+            try {
+                val result = withTimeout(35000) { OnlineImport(getApplication()).load(source) }
+                useOnlineImage = newImage == null && (!e.hasImage || removePhoto)
+                preview = result
+            } catch (_: TimeoutCancellationException) {
+                linkError = "访问超时，请检查网络后重试。"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                linkError = "未能读取${source.platform.label}详情。请检查网络和链接，若页面已下架或需要验证，请手动填写。"
+            } finally {
+                if (isActive) loadingLink = false
+            }
+        }
+    }
+
+    fun applyPreview() {
+        val item = preview ?: return
+        val current = draft ?: return
+        draft = item.data.applyTo(current)
+        if (useOnlineImage && item.picture != null) {
+            newImage = item.picture
+            removePhoto = false
+        }
+        closeImport()
+    }
+
     fun edit(e: Entry?) {
+        closeImport()
         draft = e
         newImage = null
         removePhoto = false

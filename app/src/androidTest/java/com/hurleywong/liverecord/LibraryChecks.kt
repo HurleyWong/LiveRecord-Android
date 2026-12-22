@@ -7,7 +7,12 @@ import android.os.Bundle
 import java.io.File
 
 class LibraryChecks : Instrumentation() {
-    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); start() }
+    private var online = false
+    override fun onCreate(arguments: Bundle?) {
+        super.onCreate(arguments)
+        online = arguments?.getString("online") == "true"
+        start()
+    }
 
     override fun onStart() {
         val ctx = targetContext
@@ -15,6 +20,33 @@ class LibraryChecks : Instrumentation() {
         val file = File.createTempFile("test",".sqlite",ctx.cacheDir)
         val db = Library(ctx,name)
         val result = runCatching {
+            val importer = OnlineImport(ctx)
+            val source = Source(Platform.APPLE,"123","us")
+            val lookup = importer.parseLookup(source, """{"results":[
+              {"collectionId":123,"wrapperType":"collection","collectionName":"Test","artistName":"Artist"},
+              {"collectionId":123,"kind":"song","discNumber":2,"trackNumber":1,"trackName":"Second"},
+              {"collectionId":456,"kind":"song","trackName":"Unrelated"},
+              {"collectionId":123,"kind":"song","discNumber":1,"trackNumber":9,"trackName":"First"}]}""")
+            check(lookup?.tracks == listOf("First","Second"))
+            if(online) kotlinx.coroutines.runBlocking {
+                val samples = listOf(Source(Platform.DOUBAN,"1406522"), Source(Platform.APPLE,"1441164426","us"),
+                    Source(Platform.SHOW,"250000"), Source(Platform.DAMAI,"1100550009990"))
+                val failures = mutableListOf<Platform>()
+                for (sample in samples) {
+                    val report = runCatching {
+                        val preview = importer.load(sample)
+                        val data = preview.data
+                        check(data.title.isNotBlank() && data.artist.isNotBlank())
+                        if(sample.platform.album) check(data.tracks.isNotEmpty() && data.day!=null)
+                        else check(data.dateText.isNotEmpty())
+                        "${data.title}, city=${data.city}, venue=${data.venue}, artist=${data.artist}, date=${data.dateText}, tracks=${data.tracks.size}, image=${preview.picture?.size}"
+                    }.getOrElse { failures.add(sample.platform); it.toString() }
+                    sendStatus(1, Bundle().apply { putString("stream","""
+${sample.platform} $report
+""") })
+                }
+                check(failures.isEmpty()) { "Online samples failed: $failures" }
+            }
             val bytes = ByteArray(2500000) { (it%253).toByte() }
             val live = Entry(false,title="演出",city="上海",artist="乐队",price="12.35",extra="4",rating=4)
             val id = db.save(live,bytes)
