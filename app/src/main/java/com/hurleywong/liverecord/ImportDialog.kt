@@ -41,7 +41,8 @@ fun ImportDialog(vm: Journal, draft: Entry) {
                         Text("正在读取详情和图片…")
                     } else {
                         if(vm.linkError.isNotEmpty()) Text(vm.linkError,color=colors.error)
-                        Muted("点击解析后会联网访问对应平台。请使用公开详情页的完整链接。",lines=4)
+                        Muted(if(album) "可直接粘贴豆瓣 App 的专辑分享文字。点击解析后会联网读取专辑。"
+                            else "点击解析后会联网访问对应平台。请使用公开详情页的完整链接。",lines=4)
                     }
                 } else {
                     val data=preview.data

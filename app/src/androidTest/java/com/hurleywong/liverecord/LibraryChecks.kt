@@ -29,7 +29,8 @@ class LibraryChecks : Instrumentation() {
               {"collectionId":123,"kind":"song","discNumber":1,"trackNumber":9,"trackName":"First"}]}""")
             check(lookup?.tracks == listOf("First","Second"))
             if(online) kotlinx.coroutines.runBlocking {
-                val samples = listOf(Source(Platform.DOUBAN,"1406522"), Source(Platform.APPLE,"1441164426","us"),
+                val douban = checkNotNull(Source.find("https://www.douban.com/doubanapp/dispatch/music/25930767",true))
+                val samples = listOf(douban, Source(Platform.APPLE,"1441164426","us"),
                     Source(Platform.SHOW,"250000"), Source(Platform.DAMAI,"1100550009990"))
                 val failures = mutableListOf<Platform>()
                 for (sample in samples) {
@@ -37,6 +38,11 @@ class LibraryChecks : Instrumentation() {
                         val preview = importer.load(sample)
                         val data = preview.data
                         check(data.title.isNotBlank() && data.artist.isNotBlank())
+                        if(sample==douban) {
+                            val entry = data.applyTo(Entry(true))
+                            check(entry.title=="吉姆餐厅" && entry.artist=="赵雷")
+                            check(entry.whenText=="2014-10-19" && data.tracks.size==10)
+                        }
                         if(sample.platform.album) check(data.tracks.isNotEmpty() && data.day!=null)
                         else check(data.dateText.isNotEmpty())
                         "${data.title}, city=${data.city}, venue=${data.venue}, artist=${data.artist}, date=${data.dateText}, tracks=${data.tracks.size}, image=${preview.picture?.size}"

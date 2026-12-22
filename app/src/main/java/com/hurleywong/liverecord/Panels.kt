@@ -40,7 +40,6 @@ import java.time.LocalDate
             Text(value,fontSize=16.sp,color=if(openMap==null)colors.onSurface else colors.primary)
             Muted(label)
         }
-        if(openMap!=null) Icon(Icons.Rounded.OpenInNew,null,Modifier.size(19.dp),tint=colors.primary)
     }
 }
 

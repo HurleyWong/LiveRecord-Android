@@ -2,12 +2,20 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.4 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.4) · Android 8.0 及以上 · 本地 SQLite · 日常记录可离线使用，导入链接需要联网
+[下载 v0.0.5 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.5) · Android 8.0 及以上 · 本地 SQLite · 日常记录可离线使用，导入链接需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
+
+## 0.0.5 豆瓣专辑导入与界面调整
+
+从 0.0.4 直接覆盖安装即可保留本地记录。
+
+- 在豆瓣 App 分享专辑并复制链接，打开「专辑 → 添加专辑 → 导入链接」，粘贴链接或整段分享文字即可解析。支持带有专辑编号的 App 分享链接和网页详情链接。
+- 演出分享图顶部仅显示 LiveRecord，完整保留演唱会名称。
+- 地点行移除了右侧的跳转图标，点击整行仍可打开地图。
 
 ## 0.0.4 地图、分享和时间选择
 
@@ -54,7 +62,7 @@
 | 票夹 | 大麦、秀动演出详情页 | 演出名称、阵容、城市、场馆、日期时间、海报 |
 | 专辑 | 豆瓣音乐、Apple Music 专辑页 | 专辑名称、艺术家、发行日期、曲目、封面 |
 
-解析只替换识别出的字段，保留座位、票价、评分和备注。已有图片时默认不替换。页面缺少年份时，应用保留原日期和时间并显示提示。多场次请核对实际购票时间。短链接请先在浏览器展开，复制含演出编号或专辑编号的完整地址。需要登录、验证或已下架的页面可能无法导入。
+解析只替换识别出的字段，保留座位、票价、评分和备注。已有图片时默认不替换。页面缺少年份时，应用保留原日期和时间并显示提示。多场次请核对实际购票时间。豆瓣 App 的专辑分享链接可直接粘贴。其他不含条目编号的短链接请先在浏览器展开，再复制详情页地址。需要登录、验证或已下架的页面可能无法导入。
 
 应用在本机提取编号，点击解析后访问对应平台和图片服务。大麦等动态页面使用 Android System WebView。Apple Music 优先使用 [Apple 的公开查询接口](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/LookupExamples.html)，无需登录。应用不会将票夹、备注或备份上传到第三方服务器。
 
@@ -86,7 +94,7 @@ adb shell am instrument -w com.hurleywong.liverecord.test/com.hurleywong.liverec
 设备测试使用独立的 checks.sqlite，覆盖增删改查、大图、导入、导出、重复项、损坏文件、地图查询参数与分享卡片长标题。发布构建生成未签名 APK。正式更新须用同一私钥经 apksigner 签名，并递增 versionCode。不要把签名文件、密码或个人数据库提交到仓库。
 
 
-可选的在线检查会访问四个平台的公开样例。若页面下架或网络不可用，检查可能失败。可在 LibraryChecks.kt 中换用有效编号。
+可选的在线检查会访问四个平台的公开样例，其中豆瓣从 App 分享链接开始，验证专辑名称、艺术家、发行日期和曲目数量。若页面下架或网络不可用，检查可能失败。可在 LibraryChecks.kt 中换用有效编号。
 
 ```sh
 adb shell am instrument -w -e online true com.hurleywong.liverecord.test/com.hurleywong.liverecord.LibraryChecks

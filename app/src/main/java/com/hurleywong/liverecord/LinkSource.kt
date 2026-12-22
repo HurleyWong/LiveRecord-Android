@@ -31,16 +31,27 @@ data class Source(val platform: Platform, val id: String, val country: String = 
 
     companion object {
         // Only a validated numeric ID and storefront are retained from a shared message.
-        private val links = Regex("""https?://[^\s<>"'【】，。！？、（）]+""",RegexOption.IGNORE_CASE)
+        private val links = Regex("""(?:https?|douban)://[^\s<>"'【】，。！？、（）“”「」『』《》\u200B]+""",RegexOption.IGNORE_CASE)
         private val number = Regex("""[1-9]\d{0,18}""")
         fun find(text: String, album: Boolean): Source? = links.findAll(text.take(8192))
             .mapNotNull { parse(it.value.trimEnd('.',',',')',']','!',';','；','：')) }
             .firstOrNull { it.platform.album == album }
 
+        // App shares can carry /music/{id} in the dispatch path or its URI parameter.
+        // Keep only the numeric ID and always fetch the canonical music page.
+        private fun doubanMusic(route: String): Source? {
+            val parts = route.substringBefore('?').trim('/').split('/')
+            if (parts.size != 2 || parts.first() != "music") return null
+            return parts.last().takeIf(number::matches)?.let { Source(Platform.DOUBAN,it) }
+        }
+
         private fun parse(link: String): Source? {
             val u = runCatching { URI(link) }.getOrNull() ?: return null
             val host = u.host?.lowercase() ?: return null
             if (u.userInfo != null || u.port !in listOf(-1,443,80)) return null
+            if (u.scheme.equals("douban",true)) {
+                return if (host=="douban.com" && u.port == -1) doubanMusic(u.path) else null
+            }
             val path = u.path.trim('/').split('/')
             fun param(key: String) = u.rawQuery.orEmpty().split('&')
                 .firstOrNull { it.substringBefore('=').equals(key,true) }
@@ -51,9 +62,17 @@ data class Source(val platform: Platform, val id: String, val country: String = 
                     (param("itemId") ?: param("id") ?: path.firstOrNull(number::matches))?.let { Source(Platform.DAMAI,it) }
                 host.inDomain("showstart.com") ->
                     (param("activityId") ?: last?.takeIf { path.first()=="event" })?.let { Source(Platform.SHOW,it) }
-                host == "music.douban.com" && path.first()=="subject" ||
-                    host=="m.douban.com" && path.take(2)==listOf("music","subject") ->
-                    last?.let { Source(Platform.DOUBAN,it) }
+                host=="music.douban.com" && path.size==2 && path.first()=="subject" ||
+                    host=="m.douban.com" && path.size==3 && path.take(2)==listOf("music","subject") ->
+                    path.last().takeIf(number::matches)?.let { Source(Platform.DOUBAN,it) }
+                host in setOf("www.douban.com","douban.com","m.douban.com") &&
+                    path.take(2)==listOf("doubanapp","dispatch") -> {
+                    val route = if (path.size==2) {
+                        u.query.orEmpty().split('&').firstOrNull { it.startsWith("uri=") }
+                            ?.removePrefix("uri=")?.removePrefix("douban://douban.com/") ?: return null
+                    } else path.drop(2).joinToString("/")
+                    doubanMusic(route)
+                }
                 host=="music.apple.com" && path.getOrNull(1)=="album" && path.first().matches(Regex("[A-Za-z]{2}")) ->
                     last?.let { Source(Platform.APPLE,it,path.first().lowercase()) }
                 else -> null

@@ -75,7 +75,7 @@ class Journal(app: Application) : AndroidViewModel(app) {
         if (loadingLink) return
         val source = Source.find(link,e.album)
         if (source == null) {
-            linkError = if(e.album) "请粘贴豆瓣音乐或 Apple Music 专辑详情页链接。"
+            linkError = if(e.album) "请粘贴豆瓣 App 的专辑分享链接、豆瓣音乐详情页或 Apple Music 专辑链接。"
                 else "请粘贴带有演出编号的大麦或秀动详情页链接。短链接请先在浏览器中展开。"
             return
         }

@@ -17,6 +17,33 @@ class ImportTest {
         assertEquals(Source(Platform.APPLE,"654","us"),Source.find("https://music.apple.com/us/album/乐队/654?i=999",true))
     }
 
+    @Test fun doubanAppShares() {
+        val link = "https://www.douban.com/doubanapp/dispatch/music/25930767"
+        val album = Source(Platform.DOUBAN,"25930767")
+        for (text in listOf(link, "《吉姆餐厅》 $link/?dt_dapp=1 来自@豆瓣App",
+            "听过（$link）。", "https://douban.com/doubanapp/dispatch?uri=/music/25930767/",
+            "https://www.douban.com/doubanapp/dispatch?from=share&uri=%2Fmusic%2F25930767%2F",
+            "https://www.douban.com/doubanapp/dispatch?uri=douban%3A%2F%2Fdouban.com%2Fmusic%2F25930767",
+            "douban://douban.com/music/25930767")) {
+            assertEquals(text,album,Source.find(text,true))
+        }
+        assertEquals("https://music.douban.com/subject/25930767/",Source.find(link,true)?.page)
+        assertNull(Source.find(link,false))
+    }
+
+    @Test fun rejectUnrelatedDoubanShares() {
+        val root = "https://www.douban.com/doubanapp/dispatch"
+        for (text in listOf("$root/book/25930767","$root/movie/25930767","$root/music/25930767/reviews/1",
+            "$root/music/-123","$root/music/123a","$root?uri=/movie/25930767/",
+            "$root?uri=https%3A%2F%2Fexample.org%2Fmusic%2F25930767",
+            "https://www.douban.com.example.org/doubanapp/dispatch/music/25930767",
+            "https://user@www.douban.com/doubanapp/dispatch/music/25930767",
+            "douban://music.apple.com/us/album/654","douban://douban.com/book/25930767",
+            "https://music.douban.com/subject/25930767/reviews/1")) {
+            assertNull(text,Source.find(text,true))
+        }
+    }
+
     @Test fun rejectUnrelatedPages() {
         for (link in listOf("https://fakedamai.cn/item?id=123","https://damai.cn.example.com/?id=123",
             "https://user@damai.cn/item?id=123","https://m.damai.cn/page?itemId=12z",
