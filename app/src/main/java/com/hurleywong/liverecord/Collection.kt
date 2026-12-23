@@ -1,6 +1,8 @@
 package com.hurleywong.liverecord
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.*
@@ -24,7 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
-@Composable fun Collection(vm:Journal,list:List<Entry>,focus:Entry?,openMenu:()->Unit) {
+@Composable fun Collection(vm:Journal,list:List<Entry>,wide:Boolean,focus:Entry?,openMenu:()->Unit) {
     val album=vm.album
     val library=remember(vm.entries,album){vm.entries.filter{ it.album==album }}
     val focusManager=LocalFocusManager.current
@@ -51,8 +53,18 @@ import androidx.compose.ui.unit.*
                     val index=list.indexOfFirst {it.id==vm.selected}
                     if(index>=0 && state.layoutInfo.visibleItemsInfo.none { it.index==index }) state.scrollToItem(index)
                 }
-                LazyVerticalGrid(if(vm.wall)GridCells.Adaptive(112.dp) else GridCells.Fixed(1),
-                    state=state,modifier=Modifier.weight(1f),contentPadding=PaddingValues(bottom=if(vm.searching)18.dp else 100.dp)) {
+                val albumWall=wide && album && vm.wall
+                val inset=if(albumWall)8.dp else 0.dp
+                val gap=if(albumWall)4.dp else 0.dp
+                val columns=when {
+                    albumWall -> GridCells.Adaptive(104.dp)
+                    vm.wall -> GridCells.Adaptive(112.dp)
+                    else -> GridCells.Fixed(1)
+                }
+                LazyVerticalGrid(columns,state=state,modifier=Modifier.weight(1f),
+                    horizontalArrangement=Arrangement.spacedBy(gap),
+                    verticalArrangement=Arrangement.spacedBy(gap),
+                    contentPadding=PaddingValues(start=inset,end=inset,top=inset,bottom=if(vm.searching)18.dp else 100.dp)) {
                     items(list,key={it.id}) { e ->
                         val selected=e==focus
                         val tap={
@@ -60,7 +72,11 @@ import androidx.compose.ui.unit.*
                             vm.selected=e.id
                             vm.stats=false
                         }
-                        if(vm.wall) Tile(vm,e,selected,tap) else ListItem(vm,e,selected,tap)
+                        when {
+                            albumWall -> AlbumTile(vm,e,selected,tap)
+                            vm.wall -> Tile(vm,e,selected,tap)
+                            else -> ListItem(vm,e,selected,tap)
+                        }
                     }
                 }
             }
@@ -69,14 +85,9 @@ import androidx.compose.ui.unit.*
 }
 
 @Composable private fun Top(vm:Journal,openMenu:()->Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min=58.dp).padding(start=14.dp,end=5.dp),
-        verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.size(32.dp).background(sky,CircleShape),contentAlignment=Alignment.Center) {
-            Icon(if(vm.album)Icons.Rounded.Album else Icons.Rounded.ConfirmationNumber,
-                null,Modifier.size(20.dp).rotate(if(vm.album)0f else -24f),tint=Color.White)
-        }
-        Text(if(vm.album)"我的专辑" else "LiveRecord",Modifier.weight(1f).padding(start=10.dp),
-            fontSize=21.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+    SectionBar(if(vm.album)"我的专辑" else "我的票夹",
+        if(vm.album) Icons.Rounded.Album else Icons.Rounded.ConfirmationNumber,
+        rotation=if(vm.album)0f else -24f) {
         Tool(Icons.Rounded.Search,"搜索"){ vm.searching=true }
         Tool(Icons.Rounded.MoreVert,"更多",action=openMenu)
     }
@@ -156,7 +167,10 @@ import androidx.compose.ui.unit.*
         else -> colors.onSurfaceVariant
     }
     Row(Modifier.fillMaxWidth().background(if(selected)colors.primaryContainer else colors.surface)
-        .clickable(onClick=tap).padding(start=14.dp),verticalAlignment=Alignment.CenterVertically) {
+        .selectable(selected,onClick=tap),verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.width(14.dp),contentAlignment=Alignment.CenterStart) {
+            if(selected && e.album) Spacer(Modifier.size(4.dp,40.dp).background(colors.primary,CircleShape))
+        }
         Cover(vm,e,Modifier.size(56.dp))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -179,6 +193,24 @@ import androidx.compose.ui.unit.*
                 }
             }
             Line(0)
+        }
+    }
+}
+
+// The entire sleeve and caption form the selection, keeping the artwork unobstructed.
+@Composable private fun AlbumTile(vm:Journal,e:Entry,selected:Boolean,tap:()->Unit) {
+    val fill by animateColorAsState(
+        if(selected) (if(night) colors.primary else colors.onPrimaryContainer) else colors.surface,
+        tween(150),label="album selection")
+    val ink=if(selected) colors.onPrimary else colors.onSurface
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(fill)
+        .selectable(selected,onClick=tap).padding(4.dp)) {
+        Cover(vm,e,Modifier.fillMaxWidth().aspectRatio(1f),shape=RoundedCornerShape(11.dp))
+        Column(Modifier.padding(start=5.dp,end=5.dp,top=6.dp,bottom=4.dp)) {
+            Text(e.title,color=ink,fontSize=14.sp,lineHeight=19.sp,fontWeight=FontWeight.SemiBold,
+                maxLines=1,overflow=TextOverflow.Ellipsis)
+            Text(e.artist.ifBlank { e.whenText },color=if(selected)ink.copy(.93f) else colors.onSurfaceVariant,
+                fontSize=12.sp,lineHeight=17.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
     }
 }

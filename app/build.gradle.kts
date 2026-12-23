@@ -9,9 +9,9 @@ android {
         applicationId = "com.hurleywong.liverecord"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
+        versionCode = 6
         testInstrumentationRunner = "com.hurleywong.liverecord.LibraryChecks"
-        versionName = "0.0.5"
+        versionName = "0.0.6"
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {

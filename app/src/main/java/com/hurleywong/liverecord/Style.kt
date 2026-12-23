@@ -52,6 +52,19 @@ val tones = listOf(0xFF25A4EE,0xFF9A73EC,0xFF2EBB92,0xFFFF9153,0xFFE86992,0xFF5B
     IconButton(onClick=action) { Icon(icon,label,tint=tint) }
 }
 
+@Composable fun SectionBar(title:String,icon:ImageVector,rotation:Float=0f,
+                           actions:@Composable RowScope.()->Unit={}) {
+    Row(Modifier.fillMaxWidth().heightIn(min=58.dp).padding(start=14.dp,end=5.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.size(32.dp).background(sky,CircleShape),contentAlignment=Alignment.Center) {
+            Icon(icon,null,Modifier.size(20.dp).rotate(rotation),tint=Color.White)
+        }
+        Text(title,Modifier.weight(1f).padding(start=10.dp),
+            fontSize=21.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+        actions()
+    }
+}
+
 @Composable fun Bar(title:String,back:(()->Unit)?=null,actions:@Composable RowScope.()->Unit={}) {
     Row(Modifier.fillMaxWidth().heightIn(min=56.dp).padding(horizontal=6.dp),
         verticalAlignment=Alignment.CenterVertically) {

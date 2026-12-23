@@ -68,12 +68,13 @@ class MainActivity : ComponentActivity() {
         val paneWidth=(maxWidth*.45f).coerceIn(314.dp,480.dp)
         val editing=vm.draft!=null
         val detail=current!=null || vm.stats
+        val focus=current ?: items.firstOrNull()
         val showLeft=wide || (!editing && !detail)
         Row(Modifier.fillMaxSize()) {
             if(showLeft) {
                 Box(if(wide) Modifier.width(paneWidth).fillMaxHeight().clipToBounds() else Modifier.fillMaxSize()) {
                     if(vm.tab==2) Settings(vm,wide)
-                    else Collection(vm,items,if(wide && !vm.stats) current ?: items.firstOrNull() else null){menu=true}
+                    else Collection(vm,items,wide,if(wide && !vm.stats && !editing) focus else null){menu=true}
                     if(!editing && !vm.searching) Dock(vm,Modifier.align(Alignment.BottomCenter))
                     if(editing) Surface(Modifier.fillMaxSize().clickable { back() },color=colors.background.copy(.55f)) {}
                 }
@@ -81,7 +82,6 @@ class MainActivity : ComponentActivity() {
             if(wide || editing || detail) {
                 if(wide) VerticalDivider(color=colors.outlineVariant)
                 Box(Modifier.weight(1f)) {
-                    val focus=current ?: items.firstOrNull()
                     when {
                         editing -> Editor(vm,::back)
                         vm.tab==2 -> About()

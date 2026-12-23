@@ -2,6 +2,8 @@ package com.hurleywong.liverecord
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.*
@@ -22,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 @Composable private fun Page(modifier:Modifier=Modifier,bottom:Int=28,content:@Composable ColumnScope.()->Unit) {
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -43,6 +46,31 @@ import java.time.LocalDate
     }
 }
 
+@Composable private fun AlbumSleeve(vm:Journal,e:Entry,zoom:()->Unit) {
+    val slide=remember { Animatable(0f) }
+    LaunchedEffect(Unit) { slide.animateTo(1f,tween(320)) }
+    val jacket=RoundedCornerShape(12.dp)
+    val label=colors.primary
+    Box(Modifier.width(222.dp).padding(vertical=5.dp)
+        .then(if(e.hasImage)Modifier.clickable(onClickLabel="查看专辑封面",onClick=zoom) else Modifier),
+        contentAlignment=Alignment.CenterStart) {
+        Canvas(Modifier.offset { IntOffset((82.dp.toPx()*slide.value).roundToInt(),0) }
+            .size(140.dp).shadow(4.dp,CircleShape)) {
+            val r=size.minDimension/2f
+            val black=Color(0xFF11151C)
+            val shine=Color(0xFF485261)
+            drawCircle(Brush.sweepGradient(listOf(black,shine,black,black,shine,black,black)))
+            repeat(24) { i ->
+                drawCircle(Color.White.copy(if(i%6==0).18f else .08f),r*(.39f+.024f*i),style=Stroke(.55.dp.toPx()))
+            }
+            drawCircle(label,r*.34f)
+            drawCircle(Color.White.copy(.5f),r*.28f,style=Stroke(.7.dp.toPx()))
+            drawCircle(black,r*.054f)
+        }
+        Cover(vm,e,Modifier.size(148.dp).shadow(7.dp,jacket),shape=jacket,large=true)
+    }
+}
+
 @Composable fun Details(vm:Journal,e:Entry,wide:Boolean,back:()->Unit) = key(e.album,e.id) {
     val context=LocalContext.current
     var delete by remember { mutableStateOf(false) }
@@ -59,7 +87,9 @@ import java.time.LocalDate
                 Block {
                     Column(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=16.dp),
                         horizontalAlignment=Alignment.CenterHorizontally) {
-                        if(e.hasImage) {
+                        if(wide && e.album) {
+                            AlbumSleeve(vm,e){zoom=true}
+                        } else if(e.hasImage) {
                             Cover(vm,e,Modifier.width(if(e.album)144.dp else 118.dp)
                                 .aspectRatio(if(e.album)1f else .74f).shadow(6.dp,bubble)
                                 .clickable{zoom=true},shape=bubble,large=true)
@@ -180,7 +210,7 @@ import java.time.LocalDate
     val merge=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){it?.let(vm::restore)}
     var confirm by remember {mutableStateOf(false)}
     Column(Modifier.fillMaxSize()) {
-        Bar("设置")
+        SectionBar("设置",Icons.Rounded.Settings)
         Page(Modifier.background(colors.background),bottom=106) {
             if(!wide) {
                 Emblem(false,86.dp)
