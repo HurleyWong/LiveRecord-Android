@@ -81,4 +81,36 @@ class TicketTest {
         assertEquals(listOf("380","580","780"),data.ticketPrices)
         assertEquals("580",TicketText.parse("票价：￥580.00",true)?.singlePrice)
     }
+
+    @Test fun screenshotText() {
+        val mao=TicketText.parse("""演出名称：2027 SEA OF LIGHT IN MACAU
+            ¥980-1680
+            2027.08.01 周六 18:00
+            约150分钟（以现场为准）
+            星海综艺馆
+            澳门路氹连贯公路
+            座位图 路线""",screenshot=true)!!
+        assertEquals("澳门",mao.city)
+        assertEquals("星海综艺馆",mao.venue)
+        assertEquals("2027-08-01 18:00",mao.applyTo(Entry(false)).whenText)
+        assertEquals(listOf("980","1680"),mao.ticketPrices)
+        val fen=TicketText.parse("""【上海】小岛乐队巡回演唱会
+            ￥580.00 - 1380.00
+            2027.11.22
+            上海丨上海体育馆
+            上海市徐汇区示例路""",screenshot=true)!!
+        assertEquals("上海",fen.city)
+        assertEquals("上海体育馆",fen.venue)
+        assertEquals(listOf("580","1380"),fen.ticketPrices)
+        assertNull(fen.singlePrice)
+        assertNull(fen.time)
+        val partial=TicketText.parse("【广州】海边音乐节\n￥230元起\n星空公园",screenshot=true)!!
+        assertNull(partial.day)
+        assertNull(partial.singlePrice)
+        assertEquals("星空公园",partial.venue)
+        assertNull(TicketText.parse("#小程序://猫眼演出/abc123456",screenshot=true))
+        assertNull(TicketText.parse("2027-08-01\n19:30\n演出详情",true,screenshot=true))
+        assertEquals(listOf("280","380","580"),
+            TicketText.parse("选择票档\n看台280元\n看台380元\n内场 ¥580\n开售时间 2026-11-12",true,screenshot=true)!!.ticketPrices)
+    }
 }

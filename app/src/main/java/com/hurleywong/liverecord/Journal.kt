@@ -57,21 +57,70 @@ class Journal(app: Application) : AndroidViewModel(app) {
     var preview by mutableStateOf<Preview?>(null)
     var linkError by mutableStateOf("")
     var loadingLink by mutableStateOf(false)
+    var readingScreenshot by mutableStateOf(false)
     var useOnlineImage by mutableStateOf(false)
     var importFace by mutableStateOf("")
     var priceOnly by mutableStateOf(false)
     private var linkJob: Job? = null
+    private var priceFallback=false
+
+    fun resetPreview() {
+        preview=null
+        if(priceFallback) priceOnly=false
+        priceFallback=false
+    }
 
     fun closeImport() {
         linkJob?.cancel()
         linkJob = null
         loadingLink = false
+        readingScreenshot = false
         importOpen = false
         priceOnly = false
         importFace = ""
         link = ""
-        preview = null
+        resetPreview()
         linkError = ""
+    }
+
+    fun readScreenshot(uri:Uri) {
+        val e=draft ?: return
+        if(e.album || loadingLink || uri.scheme!="content") return
+        val onlyPrice=priceOnly
+        importOpen=true
+        linkError=""
+        loadingLink=true
+        readingScreenshot=true
+        linkJob=viewModelScope.launch {
+            try {
+                val (data,justPrice)=withContext(Dispatchers.IO) {
+                    val bitmap=readBitmap(getApplication(),uri,2800)
+                    try {
+                        val text=TicketScreenshot.recognize(bitmap)
+                        val event=if(onlyPrice) null else TicketText.parse(text,screenshot=true)
+                        if(event!=null) event to false
+                        else TicketText.parse(text,priceOnly=true,screenshot=true) to true
+                    } finally { bitmap.recycle() }
+                }
+                if(data!=null) {
+                    priceFallback=justPrice && !onlyPrice
+                    priceOnly=justPrice
+                    showPreview(Preview("截图识别",data,null,screenshot=true),e)
+                } else linkError=if(onlyPrice) "没有识别到票价，请选择包含金额和 ¥ 或「元」的截图。"
+                    else "没有识别到演出，请截取包含演出名称、日期、场馆和票价的详情区域，或粘贴详情文字。"
+            } catch(e:CancellationException) {
+                throw e
+            } catch(_:SecurityException) {
+                linkError="未获得这张截图的读取权限，请点「选择截图」重新选择。"
+            } catch(_:Exception) {
+                linkError="无法读取截图，请重选清晰的演出详情页截图。"
+            } finally {
+                if(isActive) {
+                    readingScreenshot=false
+                    loadingLink=false
+                }
+            }
+        }
     }
 
     fun parseLink() {
@@ -87,7 +136,7 @@ class Journal(app: Application) : AndroidViewModel(app) {
                 }
             }
             linkError = if(e.album) "请粘贴豆瓣 App 的专辑分享链接、豆瓣音乐详情页或 Apple Music 专辑链接。"
-                else if(TicketText.platform(link)!=null) "这串微信短码没有公开演出编号，请补充详情页文字。"
+                else if(TicketText.platform(link)!=null) "微信短链无法直接解析。请打开小程序，截取演出详情页，再点「选择截图」。"
                 else if(priceOnly) "请粘贴纷玩岛、猫眼网页链接或带有「票价」的文字。"
                 else "请粘贴纷玩岛、猫眼、大麦或秀动的演出详情链接。短链接请先在浏览器中展开。"
             return

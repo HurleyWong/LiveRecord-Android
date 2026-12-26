@@ -19,9 +19,10 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.DocumentScanner
 
 @Composable
-fun ImportDialog(vm: Journal, draft: Entry) {
+fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot:()->Unit) {
     val preview = vm.preview
     val keyboard = LocalSoftwareKeyboardController.current
     val ctx=LocalContext.current
@@ -29,16 +30,30 @@ fun ImportDialog(vm: Journal, draft: Entry) {
     AlertDialog(
         onDismissRequest=vm::closeImport,shape=RoundedCornerShape(23.dp),
         containerColor=colors.surfaceContainerHigh,
-        icon={if(preview==null) Glyph(Icons.Rounded.Link,tones[0],44.dp)},
+        icon={if(preview==null) Glyph(if(vm.readingScreenshot) Icons.Rounded.DocumentScanner else Icons.Rounded.Link,tones[0],44.dp)},
         title={ Title(when {
             preview!=null -> "${preview.label} · 预览"
+            vm.readingScreenshot -> "识别演出截图"
             vm.priceOnly -> "导入票价"
             else -> "导入链接"
         }) },
         text={
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                if(preview==null) {
+                if(vm.readingScreenshot) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("正在本机识别截图…")
+                } else if(preview==null) {
+                    if(!album && !vm.loadingLink) {
+                        Muted(if(vm.priceOnly) "微信小程序可直接截取票档或详情页，选择截图后在本机识别。"
+                            else "纷玩岛、猫眼小程序请截取含演出名、日期、场馆和票价的详情页，在本机识别。",lines=5)
+                        FilledTonalButton({keyboard?.hide();chooseScreenshot()},Modifier.fillMaxWidth()) {
+                            Icon(Icons.Rounded.DocumentScanner,null,Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("选择截图")
+                        }
+                        HorizontalDivider()
+                    }
                     Text(when {
                         album -> "支持豆瓣音乐、Apple Music 专辑链接"
                         vm.priceOnly -> "支持纷玩岛和猫眼，仅填写售卖票价"
@@ -58,8 +73,7 @@ fun ImportDialog(vm: Journal, draft: Entry) {
                         if(vm.linkError.isNotEmpty()) Text(vm.linkError,color=colors.error)
                         val mini=TicketText.miniLink(vm.link)
                         if(!album && mini!=null && Source.find(vm.link,false)==null) {
-                            Muted("请在微信中打开短链。可从详情页截图提取文字，回到这里粘贴"+
-                                (if(vm.priceOnly)"票价。" else "演出名称、日期、城市、场馆和票价。"),lines=6)
+                            Muted("微信短链无法直接解析。请在微信打开演出详情页，截图后点上方「选择截图」。",lines=4)
                             TextButton({
                                 val launch=ctx.packageManager.getLaunchIntentForPackage("com.tencent.mm")
                                 if(launch==null) vm.notifyUser("未找到微信，请粘贴演出网页链接或详情文字")
@@ -71,7 +85,7 @@ fun ImportDialog(vm: Journal, draft: Entry) {
                                 catch(_:SecurityException) { vm.notifyUser("系统未允许打开微信") }
                             }) { Text("复制短链并打开微信") }
                         } else Muted(if(album) "可直接粘贴豆瓣 App 的专辑分享文字。点击解析后会联网读取专辑。"
-                            else "网页链接将联网读取。小程序请粘贴详情页文字，可在本机解析。",lines=4)
+                            else "网页链接将联网读取，演出详情文字在本机解析。",lines=4)
                     }
                 } else {
                     val data=preview.data
@@ -82,12 +96,14 @@ fun ImportDialog(vm: Journal, draft: Entry) {
                             Switch(vm.useOnlineImage,null)
                             Text(if(album)"  使用此封面" else "  使用此海报")
                         }
+                    } else if(preview.screenshot) {
+                        Muted("请核对识别结果。截图不会保存为海报。",lines=3)
                     } else if(!vm.priceOnly) Muted("未获取到图片，可在编辑页手动选择。",lines=2)
-                    Text(data.title,style=MaterialTheme.typography.titleLarge)
+                    Text(data.title,style=MaterialTheme.typography.titleLarge,color=colors.onSurface)
                     if(data.artist.isNotBlank()) Text(data.artist)
                     val place = listOf(data.city,data.venue).filter(String::isNotBlank).joinToString(" · ")
-                    if(place.isNotEmpty()) Text(place)
-                    if(data.dateText.isNotBlank()) Text(data.dateText)
+                    if(place.isNotEmpty()) Text(place,color=colors.onSurface)
+                    if(data.dateText.isNotBlank()) Text(data.dateText,color=colors.onSurface)
                     if(!album && !vm.priceOnly && (data.day==null || data.time==null)) {
                         Text(if(data.day==null) "未识别到完整日期，将保留原日期和时间，请手动核对。"
                             else "仅填入首个日期，保留原时间，请核对场次。",color=colors.error)
@@ -123,10 +139,13 @@ fun ImportDialog(vm: Journal, draft: Entry) {
             if(preview!=null) Button({vm.applyPreview()},enabled=validPrice(vm.importFace) && (!vm.priceOnly || vm.importFace.isNotBlank())) {
                 Text(if(vm.priceOnly)"填入票价" else "填入表单")
             }
-            else Button({keyboard?.hide(); vm.parseLink()},enabled=vm.link.isNotBlank()&&!vm.loadingLink) { Text("解析") }
+            else if(!album && !vm.readingScreenshot && TicketText.miniLink(vm.link)==vm.link.trim())
+                Button({keyboard?.hide();chooseScreenshot()},enabled=!vm.loadingLink) { Text("选择截图") }
+            else if(!vm.readingScreenshot) Button({keyboard?.hide(); vm.parseLink()},enabled=vm.link.isNotBlank()&&!vm.loadingLink) { Text("解析") }
         },
         dismissButton={
-            if(preview!=null) TextButton({vm.preview=null}) { Text("重新输入") }
+            if(preview?.screenshot==true) TextButton({vm.resetPreview();chooseScreenshot()}) { Text("重选截图") }
+            else if(preview!=null) TextButton(vm::resetPreview) { Text("重新输入") }
             else TextButton(vm::closeImport) { Text("取消") }
         }
     )

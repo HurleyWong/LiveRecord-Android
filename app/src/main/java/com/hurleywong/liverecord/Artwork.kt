@@ -23,9 +23,17 @@ fun decode(bytes: ByteArray, limit: Int): Bitmap? {
 }
 
 fun readPicture(ctx: Context, uri: Uri): ByteArray {
-    val bitmap = if (android.os.Build.VERSION.SDK_INT >= 28) {
+    val bitmap = readBitmap(ctx,uri,1600)
+    return ByteArrayOutputStream().use {
+        check(bitmap.compress(Bitmap.CompressFormat.JPEG,90,it))
+        it.toByteArray()
+    }
+}
+
+internal fun readBitmap(ctx:Context,uri:Uri,limit:Int):Bitmap {
+    return if (android.os.Build.VERSION.SDK_INT >= 28) {
         ImageDecoder.decodeBitmap(ImageDecoder.createSource(ctx.contentResolver, uri)) { decoder, info, _ ->
-            val scale = maxOf(info.size.width,info.size.height)/1600f
+            val scale = maxOf(info.size.width,info.size.height)/limit.toFloat()
             if (scale > 1) decoder.setTargetSize((info.size.width/scale).toInt(), (info.size.height/scale).toInt())
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
         }
@@ -41,11 +49,7 @@ fun readPicture(ctx: Context, uri: Uri): ByteArray {
             }
             out.toByteArray()
         }
-        checkNotNull(decode(bytes,1600))
-    }
-    return ByteArrayOutputStream().use {
-        check(bitmap.compress(Bitmap.CompressFormat.JPEG,90,it))
-        it.toByteArray()
+        checkNotNull(decode(bytes,limit))
     }
 }
 

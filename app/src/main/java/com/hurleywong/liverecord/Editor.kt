@@ -57,7 +57,8 @@ import androidx.compose.ui.unit.*
 
 @Composable fun Editor(vm:Journal,back:()->Unit) {
     val e=vm.draft ?: return
-    if(vm.importOpen) ImportDialog(vm,e)
+    val screenshot=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){ it?.let(vm::readScreenshot) }
+    if(vm.importOpen) ImportDialog(vm,e){ screenshot.launch("image/*") }
     vm.dateChoice?.let { choice ->
         DateSheet(choice,{vm.dateChoice=null}) { selected ->
             vm.draft=e.copy(date=selected)
@@ -85,6 +86,10 @@ import androidx.compose.ui.unit.*
                         Tool(Icons.Outlined.Delete,"移除图片",colors.error){vm.newImage=null;vm.removePhoto=true}
                 }
                 Line()
+                if(!album) {
+                    Cell("识别演出截图",Icons.Rounded.DocumentScanner,tone=tones[1]){screenshot.launch("image/*")}
+                    Line()
+                }
                 Cell("导入链接",Icons.Rounded.Link,tone=tones[0]){vm.importOpen=true}
             }
             Block(if(album)"专辑信息" else "演出信息") {

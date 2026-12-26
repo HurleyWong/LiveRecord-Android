@@ -1,6 +1,9 @@
 package com.hurleywong.liverecord
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import androidx.core.content.IntentCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.*
 import androidx.activity.enableEdgeToEdge
@@ -28,6 +31,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if(savedInstanceState==null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY==0)
+            receiveImage(intent,initial=true)
         setContent {
             val dark=vm.theme==2 || (vm.theme==0 && isSystemInDarkTheme())
             SideEffect {
@@ -40,6 +45,28 @@ class MainActivity : ComponentActivity() {
                 Surface(color=colors.surface) { Home(vm) }
             }
         }
+    }
+
+    override fun onNewIntent(intent:Intent) {
+        super.onNewIntent(intent)
+        receiveImage(intent)
+    }
+
+    private fun receiveImage(intent:Intent,initial:Boolean=false) {
+        if(intent.action!=Intent.ACTION_SEND || intent.type?.startsWith("image/")!=true) return
+        val uri=IntentCompat.getParcelableExtra(intent,Intent.EXTRA_STREAM,Uri::class.java)
+            ?: intent.clipData?.takeIf { it.itemCount>0 }?.getItemAt(0)?.uri
+        if(uri==null || uri.scheme!="content" || uri.authority==packageName+".share") {
+            vm.notifyUser("请在添加演出时选择详情页截图")
+            return
+        }
+        if(vm.draft!=null || vm.importOpen || vm.dateChoice!=null || (vm.busy && !initial)) {
+            vm.notifyUser("请先完成当前操作，再分享演出截图")
+            return
+        }
+        if(!initial) vm.switch(0)
+        vm.edit(Entry(false))
+        vm.readScreenshot(uri)
     }
 }
 

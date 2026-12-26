@@ -14,12 +14,55 @@ class LibraryChecks : Instrumentation() {
         start()
     }
 
+    private fun checkRecognition() {
+        val bitmap=android.graphics.Bitmap.createBitmap(1080,1420,android.graphics.Bitmap.Config.ARGB_8888)
+        val page=android.graphics.Canvas(bitmap)
+        page.drawColor(android.graphics.Color.WHITE)
+        val pen=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize=52f }
+        page.drawText("夏夜巡回演唱会",340f,290f,pen)
+        page.drawText("￥380-980",340f,470f,pen)
+        page.drawText("2027.08.01 19:30",60f,630f,pen)
+        page.drawText("杭州 | 星河剧场",60f,810f,pen)
+        val lines=TicketScreenshot.recognize(bitmap)
+        bitmap.recycle()
+        val event=checkNotNull(TicketText.parse(lines,screenshot=true)) { lines }
+        check(event.title.contains("演唱会") && event.day.toString()=="2027-08-01") { lines }
+        check(event.ticketPrices==listOf("380","980")) { lines }
+    }
+
+    private fun checkPlayers() {
+        val song=Song("约定","小岛","旅途")
+        val netease=MusicCatalog.NETEASE
+        val qq=MusicCatalog.QQ
+        val response="""{"result":{"songs":[
+            {"name":"约定","id":1,"artists":[{"name":"小岛"}],"album":{"name":"精选"}},
+            {"name":"约定","id":2,"artists":[{"name":"小岛"}],"album":{"name":"旅途"}},
+            {"name":"约定 (Live)","id":3,"artists":[{"name":"小岛"}],"album":{"name":"旅途"}}]}}"""
+        check(netease.match(song,response)=="2")
+        check(netease.match(song.copy(album="其他"),response)==null)
+        check(netease.match(song.copy(artist="另一位歌手"),response)==null)
+        val info="""{"data":{"song":{"itemlist":[{"name":"约定","mid":"00abcDEF12345","singer":"小岛"}]}}}"""
+        check(qq.match(song,info)=="00abcDEF12345")
+        check(qq.match(song.copy(artist="小"),info)==null)
+        check(qq.match(song,info.replace("00abcDEF12345","id?x=untrusted"))==null)
+        check(netease.play("123").dataString=="orpheus://song/123?switch=true")
+        val intent=qq.play("00abcDEF12345")
+        check(intent.action==android.content.Intent.ACTION_VIEW && intent.`package`=="com.tencent.qqmusic")
+        val uri=checkNotNull(intent.data)
+        check(uri.path=="/media/playSonglist")
+        val command=org.json.JSONObject(checkNotNull(uri.getQueryParameter("p")))
+        check(command.getString("action")=="play")
+        check(command.getJSONArray("song").getJSONObject(0).getString("songmid")=="00abcDEF12345")
+    }
+
     override fun onStart() {
         val ctx = targetContext
         val name = "checks.sqlite"
         val file = File.createTempFile("test",".sqlite",ctx.cacheDir)
         val db = Library(ctx,name)
         val result = runCatching {
+            checkPlayers()
+            checkRecognition()
             val song = Song("夏夜 & 风","乐队","专辑")
             val play = song.intent()
             check(play.action==android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
@@ -36,6 +79,9 @@ class LibraryChecks : Instrumentation() {
               {"collectionId":123,"kind":"song","discNumber":1,"trackNumber":9,"trackName":"First"}]}""")
             check(lookup?.tracks == listOf("First","Second"))
             if(online) kotlinx.coroutines.runBlocking {
+                val sampleSong=Song("吉姆餐厅","赵雷","吉姆餐厅")
+                check(importer.findTrack(MusicCatalog.NETEASE,sampleSong)=="29567187")
+                check(importer.findTrack(MusicCatalog.QQ,sampleSong)=="0044j24R389snv")
                 val douban = checkNotNull(Source.find("https://www.douban.com/doubanapp/dispatch/music/25930767",true))
                 val fen = checkNotNull(Source.find("https://m.livelab.com.cn/hppreview/pages/concert/detail?id=%2BKC%2B1QoVUxbszVZ59VM8E6jFsRsf2tj34PGNkAJF0rg%3D",false))
                 val mao = checkNotNull(Source.find("https://show.maoyan.com/qqw#/detail/488799",false))

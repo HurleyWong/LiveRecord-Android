@@ -13,7 +13,7 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.resume
 
-data class Preview(val label: String, val data: Parsed, val picture: ByteArray?)
+data class Preview(val label: String, val data: Parsed, val picture: ByteArray?, val screenshot:Boolean=false)
 
 class OnlineImport(private val context: Context) {
     suspend fun load(source: Source,withImage:Boolean=true): Preview = withContext(Dispatchers.IO) {
@@ -62,7 +62,15 @@ class OnlineImport(private val context: Context) {
             image=album.optString("artworkUrl100").replace("100x100bb","600x600bb"))
     }
 
-    private suspend fun fetch(address: String, max: Int, imageFor: Source? = null): ByteArray {
+    internal suspend fun findTrack(catalog:MusicCatalog,song:Song):String? = withContext(Dispatchers.IO) {
+        for(query in listOf(song.query,song.title).distinct()) {
+            val body=fetch(catalog.url(query),512*1024,referer=catalog.referer)
+            catalog.match(song,body.toString(Charsets.UTF_8))?.let { return@withContext it }
+        }
+        null
+    }
+
+    private suspend fun fetch(address: String, max: Int, imageFor: Source? = null, referer:String? = null): ByteArray {
         var url = URL(address)
         repeat(4) {
             currentCoroutineContext().ensureActive()
@@ -73,7 +81,7 @@ class OnlineImport(private val context: Context) {
                 connection.readTimeout = 8000
                 connection.setRequestProperty("User-Agent","Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36")
                 connection.setRequestProperty("Accept-Language","zh-CN,zh;q=0.9")
-                if(imageFor!=null) connection.setRequestProperty("Referer",imageFor.page)
+                (referer ?: imageFor?.page)?.let { connection.setRequestProperty("Referer",it) }
                 when(connection.responseCode) {
                     in 301..308 -> {
                         val next = URL(url,connection.getHeaderField("Location") ?: throw IOException())

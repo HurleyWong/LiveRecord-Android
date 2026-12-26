@@ -2,18 +2,17 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.7 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.7) · Android 8.0 及以上 · 本地 SQLite · 日常记录可离线使用，导入链接需要联网
+[下载 v0.0.8 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.8) · Android 8.0 及以上 · 本地 SQLite · 截图识别可离线使用，导入链接和匹配在线曲库需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
 
-## 0.0.7 更新
+## 0.0.8 更新
 
-- 票夹新增纷玩岛和猫眼演出网页链接导入。可以一起导入演出信息，也可以在「售卖票价」旁单独导入票价。
-- 支持粘贴演出详情文字在本机解析。微信小程序短链需要补充详情文字或公开网页链接。
-- 点击专辑中的歌曲，调用手机上的音乐应用播放或搜索。
+- 纷玩岛、猫眼只有微信小程序时，可直接分享或选择演出详情页截图，在手机上识别演出信息和票价。
+- 网易云音乐和 QQ 音乐先匹配歌曲编号，随后发送指定歌曲的播放请求。未匹配到时，可自行选择搜索或重试。
 
 可直接覆盖安装，原有记录和视图偏好会保留。[查看历史版本](https://github.com/HurleyWong/LiveRecord-Android/releases)
 
@@ -40,6 +39,23 @@
   <img src="docs/card.png" height="380" alt="完整显示中英文演唱会名称的分享图">
 </p>
 
+## 从纷玩岛或猫眼小程序导入
+
+1. 在微信打开演出详情页，截取包含演出全名、日期、场馆和价格的区域。建议避开订单号、票码和个人信息，不要截聊天里的分享卡片。
+2. 在系统截图或相册的分享菜单中选择 **LiveRecord**。也可在「我的票夹」点铅笔 →「识别演出截图」，选择刚才的图片。
+3. 在预览中核对结果，选择票档或填写票面金额。点「填入表单」后可修改错字，补齐城市、场次和时间，再点右上角的勾保存。
+
+**只改票价** 时，打开已有演出的编辑页，点「售卖票价」旁的「导入票价」→「选择截图」，选择票档页或详情页截图。确认金额后点「填入票价」并保存。其他字段和实付金额保持原值。区间只表示上下限，其他票档可手填。
+
+<p>
+  <img src="docs/screenshot-import.png" height="380" alt="添加演出时选择识别演出截图">
+  <img src="docs/screenshot-price.png" height="380" alt="单独导入票价时选择截图">
+</p>
+
+微信的[小程序短链](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/shortlink.html)用于在微信内打开小程序。LiveRecord 无法仅凭 `#小程序://纷玩岛/…` 或猫眼短码取得演出详情。可以用「复制短链并打开微信」找到页面，再按上面的步骤操作。
+
+截图通过内置的 [ML Kit 中文文字识别](https://developers.google.com/ml-kit/vision/text-recognition/v2/android)在设备上处理。LiveRecord 不上传截图，也不会自动将截图保存为海报。内置识别模型增加了安装包体积。小字、艺术字和多场次可能识别不全，请核对后保存。
+
 ## 导入链接
 
 在票夹或专辑中添加、编辑记录时，点「导入链接」，粘贴详情页地址或含地址的分享文字，再点「解析」。预览时可选择是否使用图片。点「填入表单」后仍可修改，点「保存」才写入数据库。
@@ -54,11 +70,11 @@
 
 应用在本机提取编号，点击解析后访问对应平台和图片服务。大麦等动态页面使用 Android System WebView。Apple Music 优先使用 [Apple 的公开查询接口](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/LookupExamples.html)，无需登录。应用不会将票夹、备注或备份上传到第三方服务器。
 
-### 纷玩岛和猫眼票价
+### 导入价格和文字
 
-在「售卖票价」旁点「导入票价」可只改票面金额。页面只有一个明确金额时可预填，价格区间和多个票档需要选择或手动填写。区间只表示上下限，可能还有其他票档。已有票价时，通过普通链接导入默认保留原值。请核对场次和金额再保存。
+「导入票价」也支持纷玩岛和猫眼的演出网页链接。页面只有一个明确金额时可预填。通过普通链接或截图导入整场演出时，默认保留已有票价。
 
-微信的 [小程序短链](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/shortlink.html) 用于在微信内打开小程序。LiveRecord 无法单凭 `#小程序://纷玩岛/…` 读取演出详情。可以点「复制短链并打开微信」，再从详情页或截图提取文字，回到「导入链接」粘贴。含演出名、完整日期和场馆的文字可以直接解析。仅导入票价时，粘贴带「票价」的金额即可。
+如果已有详情文字，可粘贴到「导入链接」在本机解析。仅导入票价时，粘贴带「票价」的金额即可。
 
 例如每行一项粘贴下面的内容。
 
@@ -73,9 +89,12 @@
 
 ## 播放专辑曲目
 
-在专辑详情点歌曲名或播放按钮。应用会优先向播放器发送 [Android 按歌曲搜索并播放请求](https://developer.android.com/reference/android/provider/MediaStore#INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)，包含歌名、艺人和专辑。有多个可用应用时可选择播放器。实际播放取决于播放器支持、登录状态和曲库权限。
+在「我的专辑」打开专辑，点歌曲名或播放按钮。安装了多个播放器时，选择要使用的应用。
 
-不支持直接播放时，部分应用可打开搜索结果。如果显示「复制并打开」，点选后再在播放器中粘贴搜索。没有兼容应用时可单独复制歌名和艺人。LiveRecord 不下载或保存歌曲音频。
+- **网易云音乐和 QQ 音乐** 会通过对应平台的在线曲库按歌名、艺人匹配。LiveRecord 只向选中平台查询该曲目，找到唯一匹配后按歌曲编号请求播放。查不到、结果有歧义或网络出错时，可重试、换播放器或手动选择搜索。请先检查歌名和艺人是否与平台一致。
+- 其他播放器优先使用 [Android 播放请求](https://developer.android.com/reference/android/provider/MediaStore#INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)。标为「搜索」或「复制并打开」的选项需手动继续操作。
+
+播放器的[跳转方式](https://github.com/TIANLI0/MediaDuet/blob/main/docs/compatibility.md)及曲库接口可能变动。接收请求后的播放行为由播放器版本、登录状态与曲目授权决定。LiveRecord 不下载或保存音频。
 
 ## OPPO Find N5
 
@@ -110,9 +129,11 @@ adb shell am instrument -w com.hurleywong.liverecord.test/com.hurleywong.liverec
 ./gradlew assembleRelease
 ```
 
-设备测试使用独立的 checks.sqlite，覆盖增删改查、大图、导入、导出、重复项、损坏文件、地图查询参数与分享卡片长标题。发布构建生成未签名 APK。正式更新须用同一私钥经 apksigner 签名，并递增 versionCode。不要把签名文件、密码或个人数据库提交到仓库。
+设备测试使用独立的 checks.sqlite，覆盖增删改查、大图、导入、导出、重复项、损坏文件、地图查询参数、分享卡片长标题、截图识别和播放器跳转参数。发布构建生成未签名 APK。正式更新须用同一私钥经 apksigner 签名，并递增 versionCode。不要把签名文件、密码或个人数据库提交到仓库。
 
-可选的在线检查会访问六个平台的公开样例，其中豆瓣从 App 分享链接开始，验证专辑名称、艺术家、发行日期和曲目数量。若页面下架或网络不可用，检查可能失败。可在 LibraryChecks.kt 中换用有效编号。
+发布前请用签名后的 APK 断网试一次「识别演出截图」，确认压缩后的包能加载中文模型并显示预览。
+
+可选的在线检查会查询网易云音乐和 QQ 音乐的曲目编号，并访问六个导入平台的公开样例，其中豆瓣从 App 分享链接开始，验证专辑名称、艺术家、发行日期和曲目数量。若页面下架或网络不可用，检查可能失败。可在 LibraryChecks.kt 中换用有效编号。
 
 ```sh
 adb shell am instrument -w -e online true com.hurleywong.liverecord.test/com.hurleywong.liverecord.LibraryChecks

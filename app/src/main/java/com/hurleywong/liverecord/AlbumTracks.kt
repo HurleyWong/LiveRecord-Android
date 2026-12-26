@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -36,10 +37,10 @@ internal data class Song(val title:String,val artist:String,val album:String) {
 }
 
 internal enum class Mode(val label:String) { PLAY("播放"), SEARCH("搜索"), COPY("复制并打开") }
-internal data class Player(val label:String,val mode:Mode,val intent:Intent)
+internal data class Player(val label:String,val mode:Mode,val intent:Intent,val catalog:MusicCatalog?=null)
 
 // Some players only declare their launcher. Offer an explicit copy-and-open option for those.
-private val musicApps = setOf("com.netease.cloudmusic","com.tencent.qqmusic","com.kugou.android",
+private val musicApps = setOf("com.kugou.android",
     "cn.kuwo.player","com.apple.android.music","com.spotify.music","com.google.android.apps.youtube.music",
     "com.heytap.music","com.oppo.music","com.luna.music")
 
@@ -53,6 +54,12 @@ internal fun players(pm:PackageManager,song:Song):List<Player> {
                 Intent(intent).setClassName(info.packageName,info.name))
         }
     }
+    // A standard media-search handler in these apps may only open their search screen.
+    for(catalog in MusicCatalog.entries) {
+        val launch=pm.getLaunchIntentForPackage(catalog.pkg) ?: continue
+        val name=launch.resolveActivityInfo(pm,0)?.applicationInfo?.loadLabel(pm) ?: continue
+        result[catalog.pkg]=Player(name.toString(),Mode.PLAY,catalog.search(song),catalog)
+    }
     collect(song.intent(),Mode.PLAY)
     collect(song.intent(MediaStore.INTENT_ACTION_MEDIA_SEARCH),Mode.SEARCH)
     val music=Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC)
@@ -63,8 +70,6 @@ internal fun players(pm:PackageManager,song:Song):List<Player> {
         collect(song.intent(Intent.ACTION_SEARCH).setPackage(pkg),Mode.SEARCH)
         if(pkg in result) continue
         val search=when(pkg) {
-            "com.netease.cloudmusic" -> "orpheus://search" to "keyword"
-            "com.tencent.qqmusic" -> "qqmusic://qq.com/ui/search" to "p"
             "com.apple.android.music" -> "https://music.apple.com/search" to "term"
             else -> null
         }
@@ -85,10 +90,9 @@ private fun copySong(ctx:Context,song:Song) {
         .setPrimaryClip(ClipData.newPlainText("歌曲和艺人",song.query))
 }
 
-private fun openPlayer(ctx:Context,song:Song,player:Player):Boolean {
-    if(player.mode==Mode.COPY) copySong(ctx,song)
+private fun openPlayer(ctx:Context,intent:Intent):Boolean {
     try {
-        ctx.startActivity(player.intent)
+        ctx.startActivity(intent)
         return true
     } catch (_:ActivityNotFoundException) {
         // The player may have been removed since the list was opened.
@@ -121,27 +125,63 @@ private fun openPlayer(ctx:Context,song:Song,player:Player):Boolean {
 @Composable private fun PlayerPicker(song:Song,dismiss:()->Unit) {
     val ctx=LocalContext.current
     var options by remember(song) { mutableStateOf<List<Player>?>(null) }
+    var pending by remember(song) { mutableStateOf<Player?>(null) }
+    var failed by remember(song) { mutableStateOf<Player?>(null) }
+    var message by remember(song) { mutableStateOf("") }
+    fun select(player:Player) {
+        if(player.catalog!=null) {
+            failed=null
+            pending=player
+        } else {
+            if(player.mode==Mode.COPY) copySong(ctx,song)
+            if(openPlayer(ctx,player.intent)) dismiss()
+        }
+    }
     LaunchedEffect(song) {
         val matches=withContext(Dispatchers.IO) { players(ctx.packageManager,song) }
-        val single=matches.singleOrNull()
-        if(single!=null && single.mode!=Mode.COPY && openPlayer(ctx,song,single)) dismiss()
-        else options=matches
+        options=matches
+        matches.singleOrNull()?.takeIf { it.mode==Mode.PLAY }?.let(::select)
+    }
+    LaunchedEffect(pending) {
+        val player=pending ?: return@LaunchedEffect
+        val catalog=player.catalog ?: return@LaunchedEffect
+        try {
+            val id=OnlineImport(ctx.applicationContext).findTrack(catalog,song)
+            if(id!=null && openPlayer(ctx,catalog.play(id))) {
+                dismiss()
+                return@LaunchedEffect
+            }
+            message=if(id==null) "没有匹配到唯一的同名、同艺人曲目。" else "播放器未接受播放请求。"
+        } catch(e:CancellationException) {
+            throw e
+        } catch(_:Exception) {
+            message="暂时无法查询曲库，请检查网络或稍后再试。"
+        }
+        failed=player
+        pending=null
     }
     val list=options ?: return
     AlertDialog(onDismissRequest=dismiss,shape=bubble,containerColor=colors.surfaceContainerHigh,
         title={Title(song.title)},text={
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if(list.isEmpty()) Muted("没有找到支持播放或搜索的音乐应用。可以复制歌名和艺人后，在播放器中搜索。",lines=4)
-                else {
-                    if(song.artist.isNotBlank()) Muted(song.artist)
+                if(song.artist.isNotBlank()) Muted(song.artist)
+                val loading=pending
+                if(loading!=null) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical=16.dp))
+                    Text("正在匹配"+loading.label+"的曲目…")
+                } else if(list.isEmpty()) {
+                    Muted("没有找到支持播放或搜索的音乐应用。可以复制歌名和艺人后，在播放器中搜索。",lines=4)
+                } else {
+                    failed?.let { player ->
+                        Text(message,Modifier.padding(top=10.dp),color=colors.error)
+                        TextButton({if(openPlayer(ctx,player.intent)) dismiss()}) { Text("在"+player.label+"中搜索") }
+                    }
                     list.forEach { player ->
                         Cell(player.label,when(player.mode) {
                             Mode.PLAY -> Icons.Rounded.PlayCircle
                             Mode.SEARCH -> Icons.Rounded.Search
                             Mode.COPY -> Icons.Rounded.MusicNote
-                        },value=player.mode.label) {
-                            if(openPlayer(ctx,song,player)) dismiss()
-                        }
+                        },value=if(player==failed)"重试" else player.mode.label) { select(player) }
                     }
                 }
             }
