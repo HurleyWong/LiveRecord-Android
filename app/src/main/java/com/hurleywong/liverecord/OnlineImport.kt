@@ -13,19 +13,19 @@ import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.resume
 
-data class Preview(val source: Source, val data: Parsed, val picture: ByteArray?)
+data class Preview(val label: String, val data: Parsed, val picture: ByteArray?)
 
 class OnlineImport(private val context: Context) {
-    suspend fun load(source: Source): Preview = withContext(Dispatchers.IO) {
+    suspend fun load(source: Source,withImage:Boolean=true): Preview = withContext(Dispatchers.IO) {
         val parsed = when(source.platform) {
             Platform.APPLE -> optional { lookup(source) } ?: staticPage(source)
             Platform.SHOW -> optional { staticPage(source) } ?: rendered(source)
-            Platform.DAMAI -> rendered(source)
+            Platform.DAMAI,Platform.MAOYAN,Platform.LIVELAB -> rendered(source,withImage)
             Platform.DOUBAN -> staticPage(source)
         } ?: throw IOException("No matching detail page")
         ensureActive()
         val image = optional {
-            if (!source.allowsImage(parsed.image)) return@optional null
+            if (!withImage || !source.allowsImage(parsed.image)) return@optional null
             val bytes = fetch(parsed.image, 8*1024*1024,source)
             val bitmap = decode(bytes,1600) ?: return@optional null
             try {
@@ -34,7 +34,7 @@ class OnlineImport(private val context: Context) {
                 }
             } finally { bitmap.recycle() }
         }
-        Preview(source,parsed,image)
+        Preview(source.platform.label,parsed,image)
     }
 
     private inline fun <T> optional(action: () -> T): T? = try { action() }
@@ -106,9 +106,10 @@ class OnlineImport(private val context: Context) {
     // A disposable WebView renders ticket sites which provide only a JavaScript shell.
     // Never expose an Android bridge or load a caller-supplied URL.
     @SuppressLint("SetJavaScriptEnabled")
-    private suspend fun rendered(source: Source): Parsed? = withContext(Dispatchers.Main) {
+    private suspend fun rendered(source: Source,withImage:Boolean=true): Parsed? = withContext(Dispatchers.Main) {
         val view = WebView(context.applicationContext)
         val host = URL(source.mobile).host
+        val ticketPage = source.platform==Platform.MAOYAN || source.platform==Platform.LIVELAB
         var failed = false
         try {
             view.settings.apply {
@@ -117,9 +118,19 @@ class OnlineImport(private val context: Context) {
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                loadsImagesAutomatically = false
+                // Both sites insert the poster URL only once their lazy image finishes loading.
+                loadsImagesAutomatically = ticketPage && withImage
             }
             view.webViewClient = object: WebViewClient() {
+                override fun shouldInterceptRequest(v:WebView,req:WebResourceRequest):WebResourceResponse? {
+                    val url=req.url
+                    if (ticketPage && (url.scheme!="https" || url.port !in listOf(-1,443) ||
+                            url.userInfo!=null || (req.requestHeaders["Accept"]?.startsWith("image/")==true &&
+                                !source.allowsImage(url.toString())))) {
+                        return WebResourceResponse("text/plain","UTF-8",null)
+                    }
+                    return null
+                }
                 override fun shouldOverrideUrlLoading(v: WebView, req: WebResourceRequest): Boolean =
                     req.url.scheme!="https" || req.url.host!=host || req.url.port !in listOf(-1,443)
                 override fun onReceivedError(v: WebView, req: WebResourceRequest, error: WebResourceError) {
@@ -135,18 +146,21 @@ class OnlineImport(private val context: Context) {
             view.layout(0,0,1080,2200)
             view.loadUrl(source.mobile)
             var last: Parsed? = null
+            var stable=0
             repeat(25) {
                 delay(600)
                 if(failed) return@withContext null
                 val raw = suspendCancellableCoroutine<String?> { continuation ->
-                    view.evaluateJavascript(EXTRACT) { continuation.resume(it) }
+                    view.evaluateJavascript(if(ticketPage) TICKET else EXTRACT) { continuation.resume(it) }
                 }
                 if(raw.isNullOrEmpty() || raw=="null") return@repeat
                 val result = withContext(Dispatchers.Default) parse@{
                     val fragment = JSONTokener(raw).nextValue() as? String ?: return@parse null
                     PageParser.read(source,fragment)
                 } ?: return@repeat
-                if(result==last && result.dateText.isNotEmpty() && result.venue.isNotEmpty()) return@withContext result
+                stable=if(result==last) stable+1 else 0
+                if(stable>0 && result.dateText.isNotEmpty() && result.venue.isNotEmpty() &&
+                    (!ticketPage || !withImage || result.image.isNotBlank() || stable>=5)) return@withContext result
                 last=result
             }
             last
@@ -154,6 +168,12 @@ class OnlineImport(private val context: Context) {
     }
 
     private companion object {
+        const val TICKET = """(function(){
+          const head=document.querySelector('#projectInfo, #basic-info-wrap');
+          if(!head) return null;
+          const fields=document.querySelectorAll('.showTimeCon .show-time,.showAddressConDetail .left,.showAddressCon .left,.SingleArtistCardContainer .artistInfo,.roster-name');
+          return [head,...Array.from(fields).slice(0,60)].map(n=>n.outerHTML.slice(0,22000)).join('').slice(0,140000);
+        })()"""
         const val EXTRACT = """(function(){
           const q = '.title-container-title,.bui-show-title,.perform__title,.notice-overflow,.show-time,.bui-show-city-services-address-title,.bui-show-attention-card-title-desc,.dm-single-card-section-text,.pic-container-pic,.title,.time,.site-name,.name,.poster';
           const nodes = Array.from(document.querySelectorAll(q)).slice(0,60);

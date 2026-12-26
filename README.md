@@ -2,18 +2,18 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.6 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.6) · Android 8.0 及以上 · 本地 SQLite · 日常记录可离线使用，导入链接需要联网
+[下载 v0.0.7 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.7) · Android 8.0 及以上 · 本地 SQLite · 日常记录可离线使用，导入链接需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
 
-## 0.0.6 更新
+## 0.0.7 更新
 
-- 票夹页左上角改为「我的票夹」。三个首页统一使用蓝色圆形图标和相同字号、字重的标题。
-- 展开屏幕后，专辑墙用蓝色圆角卡片标出当前专辑，名称和艺人移到封面下方。列表模式用浅色底和左侧色条标记当前行。
-- 右侧专辑详情增加唱片从封套滑出的动画，点击有图片的封面仍可查看大图。
+- 票夹新增纷玩岛和猫眼演出网页链接导入。可以一起导入演出信息，也可以在「售卖票价」旁单独导入票价。
+- 支持粘贴演出详情文字在本机解析。微信小程序短链需要补充详情文字或公开网页链接。
+- 点击专辑中的歌曲，调用手机上的音乐应用播放或搜索。
 
 可直接覆盖安装，原有记录和视图偏好会保留。[查看历史版本](https://github.com/HurleyWong/LiveRecord-Android/releases)
 
@@ -46,12 +46,36 @@
 
 | 入口 | 支持的页面 | 可读取的字段 |
 | --- | --- | --- |
+| 票夹 | 纷玩岛、猫眼演出详情页 | 演出名称、城市、场馆、日期时间、海报、页面票价，猫眼有阵容时也会读取 |
 | 票夹 | 大麦、秀动演出详情页 | 演出名称、阵容、城市、场馆、日期时间、海报 |
 | 专辑 | 豆瓣音乐、Apple Music 专辑页 | 专辑名称、艺术家、发行日期、曲目、封面 |
 
-解析只替换识别出的字段，保留座位、票价、评分和备注。已有图片时默认不替换。页面缺少年份时，应用保留原日期和时间并显示提示。多场次请核对实际购票时间。豆瓣 App 的专辑分享链接可直接粘贴。其他不含条目编号的短链接请先在浏览器展开，再复制详情页地址。需要登录、验证或已下架的页面可能无法导入。
+解析只替换识别出的字段，保留座位、实付金额、评分和备注。已有图片时默认不替换。页面缺少年份时，应用保留原日期和时间并显示提示。多场次请核对实际购票时间。豆瓣 App 的专辑分享链接可直接粘贴。其他不含条目编号的短链接请先在浏览器展开，再复制详情页地址。需要登录、验证或已下架的页面可能无法导入。
 
 应用在本机提取编号，点击解析后访问对应平台和图片服务。大麦等动态页面使用 Android System WebView。Apple Music 优先使用 [Apple 的公开查询接口](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/LookupExamples.html)，无需登录。应用不会将票夹、备注或备份上传到第三方服务器。
+
+### 纷玩岛和猫眼票价
+
+在「售卖票价」旁点「导入票价」可只改票面金额。页面只有一个明确金额时可预填，价格区间和多个票档需要选择或手动填写。区间只表示上下限，可能还有其他票档。已有票价时，通过普通链接导入默认保留原值。请核对场次和金额再保存。
+
+微信的 [小程序短链](https://developers.weixin.qq.com/miniprogram/dev/framework/open-ability/shortlink.html) 用于在微信内打开小程序。LiveRecord 无法单凭 `#小程序://纷玩岛/…` 读取演出详情。可以点「复制短链并打开微信」，再从详情页或截图提取文字，回到「导入链接」粘贴。含演出名、完整日期和场馆的文字可以直接解析。仅导入票价时，粘贴带「票价」的金额即可。
+
+例如每行一项粘贴下面的内容。
+
+```text
+【杭州】小岛乐队演唱会
+票价：380/580/780元
+2027年5月20日 19:30
+杭州｜星河剧场
+```
+
+<img src="docs/ticket-price.png" height="380" alt="选择票档或手动输入票面金额">
+
+## 播放专辑曲目
+
+在专辑详情点歌曲名或播放按钮。应用会优先向播放器发送 [Android 按歌曲搜索并播放请求](https://developer.android.com/reference/android/provider/MediaStore#INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)，包含歌名、艺人和专辑。有多个可用应用时可选择播放器。实际播放取决于播放器支持、登录状态和曲库权限。
+
+不支持直接播放时，部分应用可打开搜索结果。如果显示「复制并打开」，点选后再在播放器中粘贴搜索。没有兼容应用时可单独复制歌名和艺人。LiveRecord 不下载或保存歌曲音频。
 
 ## OPPO Find N5
 
@@ -88,7 +112,7 @@ adb shell am instrument -w com.hurleywong.liverecord.test/com.hurleywong.liverec
 
 设备测试使用独立的 checks.sqlite，覆盖增删改查、大图、导入、导出、重复项、损坏文件、地图查询参数与分享卡片长标题。发布构建生成未签名 APK。正式更新须用同一私钥经 apksigner 签名，并递增 versionCode。不要把签名文件、密码或个人数据库提交到仓库。
 
-可选的在线检查会访问四个平台的公开样例，其中豆瓣从 App 分享链接开始，验证专辑名称、艺术家、发行日期和曲目数量。若页面下架或网络不可用，检查可能失败。可在 LibraryChecks.kt 中换用有效编号。
+可选的在线检查会访问六个平台的公开样例，其中豆瓣从 App 分享链接开始，验证专辑名称、艺术家、发行日期和曲目数量。若页面下架或网络不可用，检查可能失败。可在 LibraryChecks.kt 中换用有效编号。
 
 ```sh
 adb shell am instrument -w -e online true com.hurleywong.liverecord.test/com.hurleywong.liverecord.LibraryChecks

@@ -20,6 +20,13 @@ class LibraryChecks : Instrumentation() {
         val file = File.createTempFile("test",".sqlite",ctx.cacheDir)
         val db = Library(ctx,name)
         val result = runCatching {
+            val song = Song("夏夜 & 风","乐队","专辑")
+            val play = song.intent()
+            check(play.action==android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH)
+            check(play.getStringExtra(android.app.SearchManager.QUERY)=="夏夜 & 风 乐队")
+            check(play.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_TITLE)==song.title)
+            check(play.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_ARTIST)==song.artist)
+            check(play.getStringExtra(android.provider.MediaStore.EXTRA_MEDIA_ALBUM)==song.album)
             val importer = OnlineImport(ctx)
             val source = Source(Platform.APPLE,"123","us")
             val lookup = importer.parseLookup(source, """{"results":[
@@ -30,14 +37,21 @@ class LibraryChecks : Instrumentation() {
             check(lookup?.tracks == listOf("First","Second"))
             if(online) kotlinx.coroutines.runBlocking {
                 val douban = checkNotNull(Source.find("https://www.douban.com/doubanapp/dispatch/music/25930767",true))
-                val samples = listOf(douban, Source(Platform.APPLE,"1441164426","us"),
+                val fen = checkNotNull(Source.find("https://m.livelab.com.cn/hppreview/pages/concert/detail?id=%2BKC%2B1QoVUxbszVZ59VM8E6jFsRsf2tj34PGNkAJF0rg%3D",false))
+                val mao = checkNotNull(Source.find("https://show.maoyan.com/qqw#/detail/488799",false))
+                val samples = listOf(fen,mao,douban, Source(Platform.APPLE,"1441164426","us"),
                     Source(Platform.SHOW,"250000"), Source(Platform.DAMAI,"1100550009990"))
                 val failures = mutableListOf<Platform>()
                 for (sample in samples) {
                     val report = runCatching {
                         val preview = importer.load(sample)
                         val data = preview.data
-                        check(data.title.isNotBlank() && data.artist.isNotBlank())
+                        check(data.title.isNotBlank())
+                        if(sample!=fen) check(data.artist.isNotBlank())
+                        if(sample==fen || sample==mao) {
+                            check(data.venue.isNotBlank() && data.city.isNotBlank() && data.day!=null)
+                            check(data.ticketPrices.size>=2 && data.singlePrice==null)
+                        }
                         if(sample==douban) {
                             val entry = data.applyTo(Entry(true))
                             check(entry.title=="吉姆餐厅" && entry.artist=="赵雷")
@@ -45,7 +59,7 @@ class LibraryChecks : Instrumentation() {
                         }
                         if(sample.platform.album) check(data.tracks.isNotEmpty() && data.day!=null)
                         else check(data.dateText.isNotEmpty())
-                        "${data.title}, city=${data.city}, venue=${data.venue}, artist=${data.artist}, date=${data.dateText}, tracks=${data.tracks.size}, image=${preview.picture?.size}"
+                        "${data.title}, city=${data.city}, venue=${data.venue}, artist=${data.artist}, date=${data.dateText}, ticket=${data.priceText}, tracks=${data.tracks.size}, image=${preview.picture?.size}"
                     }.getOrElse { failures.add(sample.platform); it.toString() }
                     sendStatus(1, Bundle().apply { putString("stream","""
 ${sample.platform} $report

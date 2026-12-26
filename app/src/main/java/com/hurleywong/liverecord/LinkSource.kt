@@ -1,12 +1,15 @@
 package com.hurleywong.liverecord
 
 import java.net.URI
+import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalTime
 
 enum class Platform(val label: String, val album: Boolean, val images: List<String>) {
     DAMAI("大麦",false,listOf("alicdn.com","damai.cn","damai.com.cn")),
     SHOW("秀动",false,listOf("showstart.com","showstart.cn")),
+    LIVELAB("纷玩岛",false,listOf("livelab.com.cn")),
+    MAOYAN("猫眼",false,listOf("pipi.cn","meituan.net","maoyan.com")),
     DOUBAN("豆瓣音乐",true,listOf("doubanio.com","douban.com")),
     APPLE("Apple Music",true,listOf("mzstatic.com"))
 }
@@ -17,6 +20,9 @@ data class Source(val platform: Platform, val id: String, val country: String = 
     val page get() = when(platform) {
         Platform.DAMAI -> "https://m.damai.cn/shows/item.html?itemId=$id"
         Platform.SHOW -> "https://www.showstart.com/event/$id"
+        Platform.LIVELAB -> "https://m.livelab.com.cn/hppreview/pages/concert/detail?id="+
+            URLEncoder.encode(id,"UTF-8")+"&type=1"
+        Platform.MAOYAN -> "https://show.maoyan.com/qqw#/detail/$id"
         Platform.DOUBAN -> "https://music.douban.com/subject/$id/"
         Platform.APPLE -> "https://music.apple.com/$country/album/$id"
     }
@@ -30,9 +36,11 @@ data class Source(val platform: Platform, val id: String, val country: String = 
     }.getOrDefault(false)
 
     companion object {
-        // Only a validated numeric ID and storefront are retained from a shared message.
+        // Keep only the validated project ID or storefront, never the original navigation URL.
         private val links = Regex("""(?:https?|douban)://[^\s<>"'【】，。！？、（）“”「」『』《》\u200B]+""",RegexOption.IGNORE_CASE)
         private val number = Regex("""[1-9]\d{0,18}""")
+        private val liveToken = Regex("""[A-Za-z0-9+/_-]{16,192}={0,2}""")
+        private val maoyanDetail = Regex("""(?:qqw/|myshow/|show/)?detail/([1-9]\d{0,18})""")
         fun find(text: String, album: Boolean): Source? = links.findAll(text.take(8192))
             .mapNotNull { parse(it.value.trimEnd('.',',',')',']','!',';','；','：')) }
             .firstOrNull { it.platform.album == album }
@@ -58,6 +66,22 @@ data class Source(val platform: Platform, val id: String, val country: String = 
                 ?.substringAfter('=')?.takeIf(number::matches)
             val last = path.last().removePrefix("id").takeIf(number::matches)
             return when {
+                host=="m.livelab.com.cn" && path.first()=="hppreview" -> {
+                    val route=u.fragment?.takeIf { it.startsWith("/") }
+                    val page=route?.substringBefore('?')?.trim('/') ?: path.drop(1).joinToString("/")
+                    if (page !in setOf("","pages/concert/detail","pages/buyTickets/step1")) return null
+                    // URI.query decodes %2B and %2F but does not turn a literal '+' into a space.
+                    val query=route?.substringAfter('?',u.query.orEmpty()) ?: u.query.orEmpty()
+                    query.split('&').firstOrNull { it.startsWith("id=") }?.removePrefix("id=")
+                        ?.takeIf { number.matches(it) || liveToken.matches(it) }?.let { Source(Platform.LIVELAB,it) }
+                }
+                host=="show.maoyan.com" || (host=="m.maoyan.com" && path.first()=="myshow") -> {
+                    val route=if(path.first()=="qqw" && u.fragment!=null)
+                        u.fragment.substringBefore('?').trim('/') else path.joinToString("/")
+                    val id=maoyanDetail.matchEntire(route)?.groupValues?.get(1)
+                        ?: if(route=="qqw" || route=="detail") param("showId") else null
+                    id?.let { Source(Platform.MAOYAN,it) }
+                }
                 host.inDomain("damai.cn") ->
                     (param("itemId") ?: param("id") ?: path.firstOrNull(number::matches))?.let { Source(Platform.DAMAI,it) }
                 host.inDomain("showstart.com") ->
@@ -83,7 +107,8 @@ data class Source(val platform: Platform, val id: String, val country: String = 
 
 data class Parsed(
     val title: String, val artist: String = "", val city: String = "", val venue: String = "",
-    val dateText: String = "", val tracks: List<String> = emptyList(), val image: String = ""
+    val dateText: String = "", val tracks: List<String> = emptyList(), val image: String = "",
+    val priceText: String = ""
 ) {
     private val dayMatch = Regex("""(?<!\d)(\d{4})[年./-](\d{1,2})[月./-](\d{1,2})(?!\d)""").find(dateText)
     val day = dayMatch?.destructured?.let { (y,m,d) ->
@@ -95,7 +120,10 @@ data class Parsed(
                 runCatching { LocalTime.of(h.toInt(),m.toInt()) }.getOrNull()
             }
     }
-    fun applyTo(e: Entry): Entry = e.copy(
+    val ticketPrices get() = TicketText.prices(priceText)
+    val singlePrice get() = ticketPrices.singleOrNull()?.takeIf { !priceText.contains("起") }
+    fun applyTo(e: Entry,face:String=""): Entry = e.copy(
+        face=face.takeIf { !e.album && it.isNotBlank() && validPrice(it) } ?: e.face,
         title=title.ifBlank { e.title }, artist=artist.ifBlank { e.artist },
         city=city.ifBlank { e.city }, venue=venue.ifBlank { e.venue },
         date=day?.atTime(if(e.album) LocalTime.MIDNIGHT else time ?: e.date?.toLocalTime() ?: LocalTime.of(19,30)) ?: e.date,

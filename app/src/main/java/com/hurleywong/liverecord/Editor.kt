@@ -117,7 +117,14 @@ import androidx.compose.ui.unit.*
                 if(!album) {
                     Field("座位号",e.seat){vm.draft=e.copy(seat=it)}
                     Line()
-                    Field("售卖票价（元）",e.face,amount=true){vm.draft=e.copy(face=it)}
+                    Row(verticalAlignment=Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            Field("售卖票价（元）",e.face,amount=true){vm.draft=e.copy(face=it)}
+                        }
+                        TextButton({vm.priceOnly=true;vm.importOpen=true},Modifier.padding(end=8.dp)) {
+                            Text("导入票价")
+                        }
+                    }
                     Line()
                 }
                 Field("实付金额（元）",e.price,amount=true){vm.draft=e.copy(price=it)}

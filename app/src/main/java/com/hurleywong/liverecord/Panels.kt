@@ -113,14 +113,7 @@ import kotlin.math.roundToInt
                         Info(Icons.Outlined.Category,"类型",e.category)
                     }
                 }
-                if(e.tracks.isNotBlank()) Block("曲目") {
-                    e.tracks.lines().filter(String::isNotBlank).forEachIndexed { i,s ->
-                        Row(Modifier.padding(horizontal=18.dp,vertical=10.dp)) {
-                            Text((i+1).toString(),Modifier.width(36.dp),color=colors.primary)
-                            Text(s,Modifier.weight(1f))
-                        }
-                    }
-                }
+                if(e.album && e.tracks.isNotBlank()) AlbumTracks(e)
                 if(listOf(e.face,e.price,e.extra).any(String::isNotBlank)) Block("费用") {
                     if(e.face.isNotBlank()) Cell("票面价格",value="¥ "+e.face)
                     if(e.price.isNotBlank()) Cell("实付金额",value="¥ "+e.price)
@@ -266,7 +259,7 @@ import kotlin.math.roundToInt
 @Composable private fun Help() {
     Block("使用提示") {
         Info(Icons.Outlined.Edit,"添加记录","轻触底部铅笔，手动填写或导入链接。")
-        Info(Icons.Outlined.Link,"支持的平台","演出支持大麦和秀动，专辑支持豆瓣音乐和 Apple Music。")
+        Info(Icons.Outlined.Link,"支持的平台","演出支持纷玩岛、猫眼、大麦和秀动，专辑支持豆瓣音乐和 Apple Music。")
         Info(Icons.Outlined.GridView,"浏览方式","点右上角菜单切换视图、调整排序或查看统计。")
         Info(Icons.Outlined.ViewWeek,"折叠屏","展开时可在列表旁查看和编辑记录。")
     }

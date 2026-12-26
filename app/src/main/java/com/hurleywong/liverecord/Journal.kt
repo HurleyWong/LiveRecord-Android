@@ -58,6 +58,8 @@ class Journal(app: Application) : AndroidViewModel(app) {
     var linkError by mutableStateOf("")
     var loadingLink by mutableStateOf(false)
     var useOnlineImage by mutableStateOf(false)
+    var importFace by mutableStateOf("")
+    var priceOnly by mutableStateOf(false)
     private var linkJob: Job? = null
 
     fun closeImport() {
@@ -65,6 +67,8 @@ class Journal(app: Application) : AndroidViewModel(app) {
         linkJob = null
         loadingLink = false
         importOpen = false
+        priceOnly = false
+        importFace = ""
         link = ""
         preview = null
         linkError = ""
@@ -75,17 +79,29 @@ class Journal(app: Application) : AndroidViewModel(app) {
         if (loadingLink) return
         val source = Source.find(link,e.album)
         if (source == null) {
+            if(!e.album) {
+                val text=TicketText.parse(link,priceOnly)
+                if(text!=null) {
+                    showPreview(Preview(TicketText.platform(link)?.label ?: "演出文字",text,null),e)
+                    return
+                }
+            }
             linkError = if(e.album) "请粘贴豆瓣 App 的专辑分享链接、豆瓣音乐详情页或 Apple Music 专辑链接。"
-                else "请粘贴带有演出编号的大麦或秀动详情页链接。短链接请先在浏览器中展开。"
+                else if(TicketText.platform(link)!=null) "这串微信短码没有公开演出编号，请补充详情页文字。"
+                else if(priceOnly) "请粘贴纷玩岛、猫眼网页链接或带有「票价」的文字。"
+                else "请粘贴纷玩岛、猫眼、大麦或秀动的演出详情链接。短链接请先在浏览器中展开。"
+            return
+        }
+        if(priceOnly && source.platform !in setOf(Platform.MAOYAN,Platform.LIVELAB)) {
+            linkError="票价导入支持纷玩岛和猫眼。"
             return
         }
         linkError = ""
         loadingLink = true
         linkJob = viewModelScope.launch {
             try {
-                val result = withTimeout(35000) { OnlineImport(getApplication()).load(source) }
-                useOnlineImage = newImage == null && (!e.hasImage || removePhoto)
-                preview = result
+                val result = withTimeout(35000) { OnlineImport(getApplication()).load(source,withImage=!priceOnly) }
+                showPreview(result,e)
             } catch (_: TimeoutCancellationException) {
                 linkError = "访问超时，请检查网络后重试。"
             } catch (e: CancellationException) {
@@ -98,10 +114,21 @@ class Journal(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun showPreview(result:Preview,e:Entry) {
+        if(priceOnly && result.data.priceText.isBlank()) {
+            linkError="详情页没有可用票价，请手动填写。"
+            return
+        }
+        importFace=if(e.face.isBlank() || priceOnly) result.data.singlePrice.orEmpty() else ""
+        useOnlineImage = !priceOnly && newImage == null && (!e.hasImage || removePhoto)
+        preview = result
+    }
+
     fun applyPreview() {
         val item = preview ?: return
         val current = draft ?: return
-        draft = item.data.applyTo(current)
+        if(!validPrice(importFace) || (priceOnly && importFace.isBlank())) return
+        draft = if(priceOnly) current.copy(face=importFace) else item.data.applyTo(current,importFace)
         if (useOnlineImage && item.picture != null) {
             newImage = item.picture
             removePhoto = false

@@ -1,9 +1,15 @@
 package com.hurleywong.liverecord
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
@@ -18,17 +24,26 @@ import androidx.compose.material.icons.rounded.Link
 fun ImportDialog(vm: Journal, draft: Entry) {
     val preview = vm.preview
     val keyboard = LocalSoftwareKeyboardController.current
+    val ctx=LocalContext.current
     val album = draft.album
     AlertDialog(
         onDismissRequest=vm::closeImport,shape=RoundedCornerShape(23.dp),
         containerColor=colors.surfaceContainerHigh,
         icon={if(preview==null) Glyph(Icons.Rounded.Link,tones[0],44.dp)},
-        title={ Title(if(preview==null) "导入链接" else "${preview.source.platform.label} · 预览") },
+        title={ Title(when {
+            preview!=null -> "${preview.label} · 预览"
+            vm.priceOnly -> "导入票价"
+            else -> "导入链接"
+        }) },
         text={
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 if(preview==null) {
-                    Text(if(album) "支持豆瓣音乐、Apple Music 专辑链接" else "支持大麦、秀动演出链接")
+                    Text(when {
+                        album -> "支持豆瓣音乐、Apple Music 专辑链接"
+                        vm.priceOnly -> "支持纷玩岛和猫眼，仅填写售卖票价"
+                        else -> "支持纷玩岛、猫眼、大麦和秀动演出链接"
+                    })
                     OutlinedTextField(vm.link,{
                         vm.link=it.take(8192)
                         vm.linkError=""
@@ -41,40 +56,73 @@ fun ImportDialog(vm: Journal, draft: Entry) {
                         Text("正在读取详情和图片…")
                     } else {
                         if(vm.linkError.isNotEmpty()) Text(vm.linkError,color=colors.error)
-                        Muted(if(album) "可直接粘贴豆瓣 App 的专辑分享文字。点击解析后会联网读取专辑。"
-                            else "点击解析后会联网访问对应平台。请使用公开详情页的完整链接。",lines=4)
+                        val mini=TicketText.miniLink(vm.link)
+                        if(!album && mini!=null && Source.find(vm.link,false)==null) {
+                            Muted("请在微信中打开短链。可从详情页截图提取文字，回到这里粘贴"+
+                                (if(vm.priceOnly)"票价。" else "演出名称、日期、城市、场馆和票价。"),lines=6)
+                            TextButton({
+                                val launch=ctx.packageManager.getLaunchIntentForPackage("com.tencent.mm")
+                                if(launch==null) vm.notifyUser("未找到微信，请粘贴演出网页链接或详情文字")
+                                else try {
+                                    ctx.getSystemService(ClipboardManager::class.java)
+                                        .setPrimaryClip(ClipData.newPlainText("微信小程序",mini))
+                                    ctx.startActivity(launch)
+                                } catch(_:ActivityNotFoundException) { vm.notifyUser("无法打开微信") }
+                                catch(_:SecurityException) { vm.notifyUser("系统未允许打开微信") }
+                            }) { Text("复制短链并打开微信") }
+                        } else Muted(if(album) "可直接粘贴豆瓣 App 的专辑分享文字。点击解析后会联网读取专辑。"
+                            else "网页链接将联网读取。小程序请粘贴详情页文字，可在本机解析。",lines=4)
                     }
                 } else {
                     val data=preview.data
                     val art=remember(preview) { preview.picture?.let { decode(it,400)?.asImageBitmap() } }
-                    if(art!=null) {
+                    if(!vm.priceOnly && art!=null) {
                         Image(art,"导入图片",Modifier.height(138.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)))
                         Row(Modifier.fillMaxWidth().toggleable(vm.useOnlineImage){vm.useOnlineImage=it},verticalAlignment=Alignment.CenterVertically) {
                             Switch(vm.useOnlineImage,null)
                             Text(if(album)"  使用此封面" else "  使用此海报")
                         }
-                    } else Muted("未获取到图片，可在编辑页手动选择。",lines=2)
+                    } else if(!vm.priceOnly) Muted("未获取到图片，可在编辑页手动选择。",lines=2)
                     Text(data.title,style=MaterialTheme.typography.titleLarge)
                     if(data.artist.isNotBlank()) Text(data.artist)
                     val place = listOf(data.city,data.venue).filter(String::isNotBlank).joinToString(" · ")
                     if(place.isNotEmpty()) Text(place)
                     if(data.dateText.isNotBlank()) Text(data.dateText)
-                    if(!album && (data.day==null || data.time==null)) {
+                    if(!album && !vm.priceOnly && (data.day==null || data.time==null)) {
                         Text(if(data.day==null) "未识别到完整日期，将保留原日期和时间，请手动核对。"
                             else "仅填入首个日期，保留原时间，请核对场次。",color=colors.error)
+                    }
+                    if(!album && data.priceText.isNotBlank()) {
+                        HorizontalDivider()
+                        Title("页面票价  "+data.priceText)
+                        Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            data.ticketPrices.forEach { amount ->
+                                FilterChip(vm.importFace==amount,{
+                                    vm.importFace=if(vm.importFace==amount) "" else amount
+                                },label={Text("¥$amount")})
+                            }
+                        }
+                        OutlinedTextField(vm.importFace,{vm.importFace=it.trim().take(12)},Modifier.fillMaxWidth(),
+                            label={Text("售卖票价（元）")},singleLine=true,isError=!validPrice(vm.importFace),
+                            keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal))
+                        Muted("可选页面标价或手动填入票面金额。"+(if(vm.priceOnly) "其他字段保持不变。" else "留空保留原值，实付金额不变。"),lines=4)
                     }
                     if(data.tracks.isNotEmpty()) {
                         HorizontalDivider()
                         Title("曲目 · ${data.tracks.size} 首")
                         Text(data.tracks.joinToString("\n"))
                     }
-                    HorizontalDivider()
-                    Muted("只替换以上已识别的字段。填入后仍可修改，点击保存才会写入记录。",lines=4)
+                    if(!vm.priceOnly) {
+                        HorizontalDivider()
+                        Muted("只替换以上已识别的字段。填入后仍可修改，点击保存才会写入记录。",lines=4)
+                    }
                 }
             }
         },
         confirmButton={
-            if(preview!=null) Button({vm.applyPreview()}) { Text("填入表单") }
+            if(preview!=null) Button({vm.applyPreview()},enabled=validPrice(vm.importFace) && (!vm.priceOnly || vm.importFace.isNotBlank())) {
+                Text(if(vm.priceOnly)"填入票价" else "填入表单")
+            }
             else Button({keyboard?.hide(); vm.parseLink()},enabled=vm.link.isNotBlank()&&!vm.loadingLink) { Text("解析") }
         },
         dismissButton={

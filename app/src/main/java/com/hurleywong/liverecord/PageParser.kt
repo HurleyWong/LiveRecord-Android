@@ -11,6 +11,8 @@ object PageParser {
             Platform.APPLE -> apple(doc)
             Platform.DAMAI -> event(doc,true)
             Platform.SHOW -> event(doc,false)
+            Platform.MAOYAN -> maoyan(doc)
+            Platform.LIVELAB -> liveLab(doc)
         }
         return result.takeIf { it.title.isNotBlank() && it.title.length<=500 &&
             it.title !in listOf("商品详情","演出详情","访问验证","安全验证","验证码","登录") }
@@ -21,6 +23,26 @@ object PageParser {
     }.orEmpty()
 
     private fun Document.cover() = selectFirst("meta[property=og:image]")?.absUrl("content").orEmpty()
+
+    private fun liveLab(doc:Document):Parsed {
+        val name=doc.firstText("#projectInfo .project-info-des .flex-sub > .txt-primary",
+            ".project-info-des .txt-28:not(.u-line-1)")
+        val place=doc.firstText("#projectInfo .txt-op6.txt-24",".project-info .txt-op6.txt-24")
+        return TicketText.event(name,place,doc.firstText(".project-info-des .white-pre"),
+            doc.firstText(".project-info-des .txt-28.u-line-1"),
+            image=doc.selectFirst(".project-info-des .poster img")?.absUrl("src").orEmpty())
+    }
+
+    private fun maoyan(doc:Document):Parsed {
+        val title=doc.firstText("#basic-info-wrap .rTop .name")
+        val city=doc.firstText(".adressDetail").substringBefore(' ')
+        val venue=doc.firstText(".showName")
+        val artist=doc.select(".artistInfo .name,.roster-name").eachText().distinct().joinToString("、")
+        val poster=doc.selectFirst("#basic-info-wrap .detail-poster img")
+        val image=poster?.absUrl("large").orEmpty().ifBlank { poster?.absUrl("src").orEmpty() }
+        val price=doc.firstText("#basic-info-wrap .priceInfo .num","#basic-info-wrap .priceNum")
+        return TicketText.event(title,"$city | $venue",doc.firstText(".show-time"),price,artist,image)
+    }
 
     private fun douban(doc: Document): Parsed {
         val info = doc.selectFirst("#info")?.wholeText().orEmpty().replace('\u00a0',' ')
