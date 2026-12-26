@@ -11,6 +11,24 @@ import kotlinx.coroutines.*
 class Journal(app: Application) : AndroidViewModel(app) {
     val db = Library(app)
     private val prefs = app.getSharedPreferences("appearance",0)
+    internal val clipboardLinks=ClipboardLinks(prefs)
+    var clipboardEnabled by mutableStateOf(prefs.getBoolean("clipboardEnabled",true))
+        private set
+
+    fun toggleClipboard(enabled:Boolean) {
+        clipboardEnabled=enabled
+        prefs.edit().putBoolean("clipboardEnabled",enabled).apply()
+    }
+
+    internal fun addFromClipboard(item:ClipboardLink) {
+        if(busy || draft!=null || importOpen || !clipboardEnabled) return
+        switch(if(item.platform.album) 1 else 0)
+        edit(Entry(item.platform.album))
+        link=item.link
+        importOpen=true
+        if(!item.mini) parseLink()
+    }
+
     var theme by mutableIntStateOf(prefs.getInt("theme",0))
     var tab by mutableIntStateOf(0)
     val album get() = tab == 1

@@ -78,8 +78,9 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot:()->Unit) {
                                 val launch=ctx.packageManager.getLaunchIntentForPackage("com.tencent.mm")
                                 if(launch==null) vm.notifyUser("未找到微信，请粘贴演出网页链接或详情文字")
                                 else try {
-                                    ctx.getSystemService(ClipboardManager::class.java)
-                                        .setPrimaryClip(ClipData.newPlainText("微信小程序",mini))
+                                    val clipboard=ctx.getSystemService(ClipboardManager::class.java)
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("微信小程序",mini))
+                                    vm.clipboardLinks.ignoreOwnCopy(clipboard)
                                     ctx.startActivity(launch)
                                 } catch(_:ActivityNotFoundException) { vm.notifyUser("无法打开微信") }
                                 catch(_:SecurityException) { vm.notifyUser("系统未允许打开微信") }

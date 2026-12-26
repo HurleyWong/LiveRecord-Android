@@ -131,6 +131,8 @@ class MainActivity : ComponentActivity() {
             Box(contentAlignment=Alignment.Center){CircularProgressIndicator()}
         }
     }
+    if(vm.clipboardEnabled && !vm.busy && !menu && !discard && vm.draft==null &&
+        !vm.importOpen && vm.dateChoice==null) ClipboardImport(vm)
     if(discard) Confirm("放弃本次编辑？","未保存的内容将丢失。","放弃",{discard=false}) {
         vm.edit(null);discard=false
     }

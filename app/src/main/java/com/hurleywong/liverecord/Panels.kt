@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -220,6 +221,18 @@ import kotlin.math.roundToInt
                         if(vm.theme==i) Icon(Icons.Rounded.Check,"已选",tint=colors.primary)
                     }
                     if(i<2) Line(60)
+                }
+            }
+            Block("导入") {
+                Row(Modifier.fillMaxWidth().toggleable(vm.clipboardEnabled,role=Role.Switch,
+                    onValueChange=vm::toggleClipboard).padding(horizontal=16.dp,vertical=10.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Glyph(Icons.Outlined.ContentPaste,tones[1])
+                    Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Text("自动识别剪贴板链接")
+                        Muted("仅在前台提示新增演出或专辑，确认后再联网。",lines=4)
+                    }
+                    Switch(checked=vm.clipboardEnabled,onCheckedChange=null)
                 }
             }
             Block("本机数据") {

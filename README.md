@@ -2,17 +2,17 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.8 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.8) · Android 8.0 及以上 · 本地 SQLite · 截图识别可离线使用，导入链接和匹配在线曲库需要联网
+[下载 v0.0.9 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.9) · Android 8.0 及以上 · 本地 SQLite · 截图识别可离线使用，导入链接和匹配在线曲库需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
 
-## 0.0.8 更新
+## 0.0.9 更新
 
-- 纷玩岛、猫眼只有微信小程序时，可直接分享或选择演出详情页截图，在手机上识别演出信息和票价。
-- 网易云音乐和 QQ 音乐先匹配歌曲编号，随后发送指定歌曲的播放请求。未匹配到时，可自行选择搜索或重试。
+- 复制支持的演出或专辑链接后，打开或切回 LiveRecord 即可看到新增提示。确认后自动进入对应的导入预览。
+- 编辑中会暂缓提示，已处理的同一次复制不会重复弹窗。可在「设置」关闭自动识别。
 
 可直接覆盖安装，原有记录和视图偏好会保留。[查看历史版本](https://github.com/HurleyWong/LiveRecord-Android/releases)
 
@@ -38,6 +38,21 @@
   <img src="docs/time.png" height="380" alt="演出日期和时间滚轮">
   <img src="docs/card.png" height="380" alt="完整显示中英文演唱会名称的分享图">
 </p>
+
+## 从剪贴板新增
+
+1. 在大麦、秀动、纷玩岛或猫眼复制演出详情链接，或者在豆瓣音乐、Apple Music 复制专辑链接。可以直接复制含链接的分享文字。
+2. 打开或切回 LiveRecord。无论当前在哪一页，应用都会识别链接类型并询问是否新增。若正在编辑，提示会等到编辑结束再出现。
+3. 点「新增演出」或「新增专辑」后，应用才会联网读取详情。核对预览，点「填入表单」再保存。微信小程序短链会引导你选择截图。
+
+点「暂不新增」可跳过本次复制。要重新触发提示，请再复制一次链接。遇到多条链接时优先匹配第一条支持的详情链接。
+
+<p>
+  <img src="docs/clipboard-album.png" height="380" alt="从我的票夹识别到专辑链接">
+  <img src="docs/clipboard-settings.png" height="380" alt="展开后在设置里切换自动识别剪贴板链接">
+</p>
+
+「设置」→「导入」→「自动识别剪贴板链接」默认开启。仅在应用位于前台且窗口获得焦点时检查剪贴板，跳过标为敏感的内容。系统可能会显示剪贴板访问提示。去重只在本地保存上次处理的复制时间，不记录剪贴板历史。关闭后仍可手动粘贴导入。参见 [Android 剪贴板访问说明](https://developer.android.com/reference/android/content/ClipboardManager)和[剪贴板内容描述](https://developer.android.com/reference/android/content/ClipDescription)。
 
 ## 从纷玩岛或猫眼小程序导入
 
@@ -129,7 +144,7 @@ adb shell am instrument -w com.hurleywong.liverecord.test/com.hurleywong.liverec
 ./gradlew assembleRelease
 ```
 
-设备测试使用独立的 checks.sqlite，覆盖增删改查、大图、导入、导出、重复项、损坏文件、地图查询参数、分享卡片长标题、截图识别和播放器跳转参数。发布构建生成未签名 APK。正式更新须用同一私钥经 apksigner 签名，并递增 versionCode。不要把签名文件、密码或个人数据库提交到仓库。
+设备测试使用独立的 checks.sqlite，覆盖增删改查、大图、导入、导出、重复项、损坏文件、地图查询参数、分享卡片长标题、截图识别、剪贴板内容过滤和播放器跳转参数。发布构建生成未签名 APK。正式更新须用同一私钥经 apksigner 签名，并递增 versionCode。不要把签名文件、密码或个人数据库提交到仓库。
 
 发布前请用签名后的 APK 断网试一次「识别演出截图」，确认压缩后的包能加载中文模型并显示预览。
 

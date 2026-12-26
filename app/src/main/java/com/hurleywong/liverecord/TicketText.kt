@@ -2,7 +2,7 @@ package com.hurleywong.liverecord
 
 /** Fields visible on a ticket page, also usable with text copied from a mini program. */
 internal object TicketText {
-    private val mini = Regex("""#小程序://(纷玩岛|缤玩岛|猫眼[^\s/]*)/\S+""")
+    private val mini = Regex("""#小程序://(纷玩岛|缤玩岛|猫眼[^\s/]{0,24})/[A-Za-z0-9_-]+""")
     private val prefix = Regex("""^【([^】]{1,15})】""")
     internal val date = Regex("""\d{4}[年./-]\d{1,2}[月./-]\d{1,2}""")
     private val amount = Regex("""(?<![\d.])\d{1,9}(?:\.\d{1,2})?(?![\d.])""")

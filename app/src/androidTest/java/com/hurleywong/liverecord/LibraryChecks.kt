@@ -2,7 +2,10 @@ package com.hurleywong.liverecord
 
 import android.app.Activity
 import android.app.Instrumentation
+import android.content.ClipData
+import android.os.PersistableBundle
 import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Bundle
 import java.io.File
 
@@ -12,6 +15,24 @@ class LibraryChecks : Instrumentation() {
         super.onCreate(arguments)
         online = arguments?.getString("online") == "true"
         start()
+    }
+
+    // Use synthetic ClipData only. The test must never read or modify a device's clipboard.
+    private fun checkClipboard() {
+        val links=ClipboardLinks(targetContext.getSharedPreferences("clipboard-checks",0))
+        val url="https://music.douban.com/subject/25930767/"
+        val sensitive=ClipData.newPlainText("sensitive",url)
+        sensitive.description.extras=PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE",true) }
+        check(links.inspect(sensitive)==null)
+        check(links.inspect(ClipData.newRawUri("content", "content://photos/1".toUri()))==null)
+        val mixed=ClipData.newPlainText("mixed","hello")
+        mixed.addItem(ClipData.Item(url))
+        val offer=checkNotNull(links.inspect(mixed))
+        check(offer.item.platform==Platform.DOUBAN)
+        links.handled(offer)
+        check(links.inspect(mixed)==null)
+        check(links.inspect(ClipData.newPlainText("other","unrelated"))==null)
+        check(links.inspect(ClipData.newRawUri("url",url.toUri()))?.item==offer.item)
     }
 
     private fun checkRecognition() {
@@ -61,6 +82,7 @@ class LibraryChecks : Instrumentation() {
         val file = File.createTempFile("test",".sqlite",ctx.cacheDir)
         val db = Library(ctx,name)
         val result = runCatching {
+            checkClipboard()
             checkPlayers()
             checkRecognition()
             val song = Song("夏夜 & 风","乐队","专辑")

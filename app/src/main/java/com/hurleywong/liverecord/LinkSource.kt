@@ -41,9 +41,10 @@ data class Source(val platform: Platform, val id: String, val country: String = 
         private val number = Regex("""[1-9]\d{0,18}""")
         private val liveToken = Regex("""[A-Za-z0-9+/_-]{16,192}={0,2}""")
         private val maoyanDetail = Regex("""(?:qqw/|myshow/|show/)?detail/([1-9]\d{0,18})""")
-        fun find(text: String, album: Boolean): Source? = links.findAll(text.take(8192))
-            .mapNotNull { parse(it.value.trimEnd('.',',',')',']','!',';','；','：')) }
-            .firstOrNull { it.platform.album == album }
+        // With no target tab, choose the first recognizable detail link in the share.
+        fun find(text: String, album: Boolean? = null): Source? = links.findAll(text.take(8192))
+            .mapNotNull { parse(it.value.trimEnd('.',',',')',']','!',';','；','：'),automatic=album==null) }
+            .firstOrNull { album == null || it.platform.album == album }
 
         // App shares can carry /music/{id} in the dispatch path or its URI parameter.
         // Keep only the numeric ID and always fetch the canonical music page.
@@ -53,7 +54,7 @@ data class Source(val platform: Platform, val id: String, val country: String = 
             return parts.last().takeIf(number::matches)?.let { Source(Platform.DOUBAN,it) }
         }
 
-        private fun parse(link: String): Source? {
+        private fun parse(link: String, automatic:Boolean): Source? {
             val u = runCatching { URI(link) }.getOrNull() ?: return null
             val host = u.host?.lowercase() ?: return null
             if (u.userInfo != null || u.port !in listOf(-1,443,80)) return null
@@ -82,8 +83,12 @@ data class Source(val platform: Platform, val id: String, val country: String = 
                         ?: if(route=="qqw" || route=="detail") param("showId") else null
                     id?.let { Source(Platform.MAOYAN,it) }
                 }
-                host.inDomain("damai.cn") ->
-                    (param("itemId") ?: param("id") ?: path.firstOrNull(number::matches))?.let { Source(Platform.DAMAI,it) }
+                host.inDomain("damai.cn") -> {
+                    // Other Damai pages also use generic numeric IDs (e.g. orders and artist pages).
+                    val detail=path.any { it.substringBefore('.').lowercase() in setOf("item","project","show","shows") }
+                    val id=param("itemId") ?: if(!automatic || detail) param("id") ?: path.firstOrNull(number::matches) else null
+                    id?.let { Source(Platform.DAMAI,it) }
+                }
                 host.inDomain("showstart.com") ->
                     (param("activityId") ?: last?.takeIf { path.first()=="event" })?.let { Source(Platform.SHOW,it) }
                 host=="music.douban.com" && path.size==2 && path.first()=="subject" ||
