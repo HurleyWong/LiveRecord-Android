@@ -97,9 +97,9 @@ import androidx.compose.ui.unit.*
     Surface(modifier.width(210.dp),shape=bubble,color=colors.surfaceContainerHigh,shadowElevation=8.dp) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=6.dp)) {
             if(!vm.album) {
-                DropdownMenuItem(text={Text("同步猫眼历史订单")},
-                    leadingIcon={Icon(Icons.Rounded.CloudSync,null)},
-                    onClick={dismiss();vm.maoyanSyncOpen=true})
+                DropdownMenuItem(text={Text("联网搜索演出")},
+                    leadingIcon={Icon(Icons.Rounded.TravelExplore,null)},
+                    onClick={dismiss();vm.openConcertSearch(posterOnly=false)})
                 DropdownMenuItem(text={Text("批量识别历史截图")},
                     leadingIcon={Icon(Icons.Rounded.PhotoLibrary,null)},
                     onClick={dismiss();pickBatch()})
@@ -248,9 +248,9 @@ import androidx.compose.ui.unit.*
         Muted(if(vm.album)"保存曲目、封面和听后感" else "把演出票根和散场后的感想留在这里",lines=2)
         Spacer(Modifier.height(19.dp))
         if(!vm.album) {
-            TextButton(onClick={vm.maoyanSyncOpen=true}) {
-                Icon(Icons.Rounded.CloudSync,null,Modifier.size(21.dp))
-                Text("同步猫眼历史订单",Modifier.padding(start=7.dp),fontSize=15.sp)
+            TextButton(onClick={vm.openConcertSearch(posterOnly=false)}) {
+                Icon(Icons.Rounded.TravelExplore,null,Modifier.size(21.dp))
+                Text("联网搜索演出与海报",Modifier.padding(start=7.dp),fontSize=15.sp)
             }
             TextButton(onClick=pickBatch) {
                 Icon(Icons.Rounded.PhotoLibrary,null,Modifier.size(21.dp))

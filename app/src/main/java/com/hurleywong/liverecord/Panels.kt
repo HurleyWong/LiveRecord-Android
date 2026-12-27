@@ -242,16 +242,20 @@ import kotlin.math.roundToInt
                     Switch(checked=vm.clipboardEnabled,onCheckedChange=null)
                 }
                 Line(60)
+                Cell("联网搜索演出与海报",Icons.Rounded.TravelExplore,tone=tones[0]) {
+                    vm.openConcertSearch(posterOnly=false)
+                }
+                Line(60)
                 Cell("AI 视觉识别",Icons.Rounded.AutoAwesome,vm.visionConfig.summary,tones[1]) {
                     vm.visionDialogOpen=true
                 }
                 Line(60)
-                Cell("同步猫眼历史订单",Icons.Rounded.CloudSync,tone=tones[2]) {
-                    vm.maoyanSyncOpen=true
-                }
-                Line(60)
                 Cell("批量识别历史截图",Icons.Rounded.PhotoLibrary,tone=tones[3]) {
                     pickBatch()
+                }
+                Line(60)
+                Cell("同步猫眼网页订单",Icons.Rounded.CloudSync,tone=tones[2]) {
+                    vm.maoyanSyncOpen=true
                 }
             }
             Block("本机数据") {
@@ -292,7 +296,8 @@ import kotlin.math.roundToInt
     Block("使用提示") {
         Info(Icons.Outlined.Edit,"添加记录","轻触底部铅笔，手动填写或导入链接。")
         Info(Icons.Outlined.Link,"支持的平台","演出支持纷玩岛、猫眼、大麦和秀动，专辑支持豆瓣音乐和 Apple Music。")
-        Info(Icons.Outlined.DocumentScanner,"历史订单与截图","猫眼可在票夹「更多」中同步全部历史订单；纷玩岛与任意平台支持批量截图识别，可在设置配置 AI 视觉识别提升准确率。")
+        Info(Icons.Outlined.TravelExplore,"联网搜索补全","不限购票平台，输入歌手、名称、城市或年份即可联网检索在售与历史演唱会，自动补全信息并挑选官方海报。")
+        Info(Icons.Outlined.DocumentScanner,"截图与海报","添加演出时也可点「在线搜海报」单独补齐海报，或用截图识别与 AI 视觉识别导入。")
         Info(Icons.Outlined.PlayCircle,"播放歌曲","点曲目后，网易云音乐和 QQ 音乐会按歌名与艺人联网匹配，实际播放由播放器决定。")
         Info(Icons.Outlined.GridView,"浏览方式","点右上角菜单切换视图、调整排序或查看统计。")
         Info(Icons.Outlined.ViewWeek,"折叠屏","展开时可在列表旁查看和编辑记录。")

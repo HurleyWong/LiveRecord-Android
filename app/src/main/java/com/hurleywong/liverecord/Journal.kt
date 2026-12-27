@@ -23,8 +23,47 @@ class Journal(app: Application) : AndroidViewModel(app) {
         private set
     var visionDialogOpen by mutableStateOf(false)
     var maoyanSyncOpen by mutableStateOf(false)
+    internal var concertSearch by mutableStateOf<ConcertSearchSession?>(null)
     internal var batchImport by mutableStateOf<BatchImportState?>(null)
     private var batchJob: Job? = null
+
+    fun openConcertSearch(posterOnly: Boolean = false) {
+        val e = draft?.takeIf { !it.album }
+        val today = LocalDate.now()
+        val yearHint = e?.date?.toLocalDate()?.takeIf { e.id != 0L || it != today }?.year?.toString().orEmpty()
+        val initial = ConcertSearchQuery(
+            keyword = e?.title.orEmpty(),
+            artist = e?.artist.orEmpty(),
+            city = e?.city.orEmpty(),
+            dateHint = yearHint
+        )
+        concertSearch = ConcertSearchSession(
+            initial = initial,
+            posterOnly = posterOnly,
+            autoSearch = !initial.isBlank
+        )
+    }
+
+    internal fun applyConcertSearch(data: Parsed, face: String, poster: ByteArray?) {
+        if (draft == null || draft!!.album) {
+            switch(0)
+            edit(Entry(false))
+        }
+        val current = draft ?: return
+        draft = data.applyTo(current, face)
+        if (poster != null) {
+            newImage = poster
+            removePhoto = false
+        }
+        notifyUser(if (poster != null) "已补全演出信息与海报" else "已补全演出信息")
+    }
+
+    internal fun applySearchedPoster(poster: ByteArray) {
+        if (draft == null) return
+        newImage = poster
+        removePhoto = false
+        notifyUser("已更新演出海报")
+    }
 
     internal fun saveVisionConfig(enabled: Boolean, provider: VisionProvider, endpoint: String, model: String, newKey: String?) {
         try {
@@ -48,7 +87,7 @@ class Journal(app: Application) : AndroidViewModel(app) {
     }
 
     internal fun addFromClipboard(item: ClipboardLink) {
-        if (busy || draft != null || importOpen || maoyanSyncOpen || batchImport != null || !clipboardEnabled) return
+        if (busy || draft != null || importOpen || maoyanSyncOpen || concertSearch != null || batchImport != null || !clipboardEnabled) return
         switch(if (item.platform.album) 1 else 0)
         edit(Entry(item.platform.album))
         link = item.link
@@ -234,20 +273,46 @@ class Journal(app: Application) : AndroidViewModel(app) {
         linkError = ""
         linkJob = viewModelScope.launch {
             try {
-                val enriched = withTimeout(15000) { OnlineCatalog.enrich(current.data, downloadPoster = !priceOnly) }
+                val enriched = withTimeout(18000) {
+                    val catalogHit = OnlineCatalog.enrich(current.data, downloadPoster = !priceOnly)
+                    if (catalogHit != null) {
+                        Triple("${current.label} · 已匹配${catalogHit.platform.label}", catalogHit.data, catalogHit.picture)
+                    } else {
+                        val q = ConcertSearchQuery(
+                            keyword = current.data.title,
+                            artist = current.data.artist,
+                            city = current.data.city,
+                            dateHint = current.data.day?.year?.toString().orEmpty()
+                        )
+                        val cfg = visionConfig
+                        val key = if (cfg.active) runCatching { visionAccess.readKey() }.getOrNull() else null
+                        val webRes = ConcertSearch.search(q, cfg, key)
+                        val bestConcert = webRes.concerts.firstOrNull()?.data
+                        val posterBytes = if (!priceOnly) {
+                            webRes.posters.firstOrNull()?.let { ConcertSearch.downloadPoster(it) }
+                        } else null
+                        if (bestConcert == null && posterBytes == null) null
+                        else {
+                            val merged = if (bestConcert != null) {
+                                current.data.copy(
+                                    title = current.data.title.ifBlank { bestConcert.title },
+                                    artist = current.data.artist.ifBlank { bestConcert.artist },
+                                    city = current.data.city.ifBlank { bestConcert.city },
+                                    venue = current.data.venue.ifBlank { bestConcert.venue },
+                                    dateText = current.data.dateText.ifBlank { bestConcert.dateText },
+                                    priceText = current.data.priceText.ifBlank { bestConcert.priceText }
+                                )
+                            } else current.data
+                            Triple("${current.label} · 全网补全", merged, posterBytes)
+                        }
+                    }
+                }
                 if (enriched == null) {
-                    notifyUser("未在猫眼/纷玩岛在售目录找到匹配项（已下架历史演出属正常现象）")
+                    notifyUser("未匹配到相关信息，可尝试「联网搜索演出」手动检索")
                 } else {
-                    val pic = enriched.picture ?: current.picture
-                    showPreview(
-                        current.copy(
-                            label = "${current.label} · 已匹配${enriched.platform.label}",
-                            data = enriched.data,
-                            picture = pic
-                        ),
-                        e
-                    )
-                    notifyUser("已按${enriched.platform.label}官方信息校对并补全")
+                    val (label, merged, pic) = enriched
+                    showPreview(current.copy(label = label, data = merged, picture = pic ?: current.picture), e)
+                    notifyUser(if (pic != null) "已补全官方信息与海报" else "已补全演出信息")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -376,6 +441,22 @@ class Journal(app: Application) : AndroidViewModel(app) {
                             sourceLabel = "${item.sourceLabel} · ${hit.platform.label}"
                         )
                         matched++
+                    } else {
+                        val q = ConcertSearchQuery(
+                            keyword = item.data.title,
+                            artist = item.data.artist,
+                            city = item.data.city,
+                            dateHint = item.data.day?.year?.toString().orEmpty()
+                        )
+                        val poster = runCatching {
+                            withTimeout(10000) {
+                                ConcertSearch.searchPostersOnly(q).firstOrNull()?.let { ConcertSearch.downloadPoster(it) }
+                            }
+                        }.getOrNull()
+                        if (poster != null) {
+                            updated[i] = item.copy(picture = poster, sourceLabel = "${item.sourceLabel} · 已配海报")
+                            matched++
+                        }
                     }
                 }
                 batchImport = batchImport?.copy(items = updated, enriching = false, progressText = "")

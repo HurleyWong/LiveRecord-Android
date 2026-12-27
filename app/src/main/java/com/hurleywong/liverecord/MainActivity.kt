@@ -57,8 +57,8 @@ class MainActivity : ComponentActivity() {
         if (intent.type?.startsWith("image/") != true) return
         if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return
         val busyNow = vm.draft != null || vm.importOpen || vm.dateChoice != null ||
-            vm.updates.screen != null || vm.maoyanSyncOpen || vm.batchImport != null ||
-            vm.visionDialogOpen || (vm.busy && !initial)
+            vm.updates.screen != null || vm.maoyanSyncOpen || vm.concertSearch != null ||
+            vm.batchImport != null || vm.visionDialogOpen || (vm.busy && !initial)
         if (busyNow) {
             vm.notifyUser("请先完成当前操作，再分享演出截图")
             return
@@ -107,9 +107,11 @@ class MainActivity : ComponentActivity() {
     }
     val current = items.find { it.id == vm.selected }
     val batchState = vm.batchImport
+    val searchSession = vm.concertSearch
     fun back() {
         if (vm.busy) return
         when {
+            searchSession != null -> vm.concertSearch = null
             batchState != null -> if (!batchState.running && !batchState.enriching && !batchState.saving) vm.closeBatchImport()
             vm.maoyanSyncOpen -> vm.maoyanSyncOpen = false
             menu -> menu = false
@@ -121,7 +123,7 @@ class MainActivity : ComponentActivity() {
         }
     }
     BackHandler(
-        batchState != null || vm.maoyanSyncOpen || menu || vm.draft != null ||
+        searchSession != null || batchState != null || vm.maoyanSyncOpen || menu || vm.draft != null ||
             vm.selected != null || vm.stats || vm.tab != 0 || vm.busy || vm.searching
     ) { back() }
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -132,6 +134,7 @@ class MainActivity : ComponentActivity() {
         val focus = current ?: items.firstOrNull()
         val showLeft = wide || (!editing && !detail)
         when {
+            searchSession != null -> ConcertSearchScreen(vm, searchSession) { vm.concertSearch = null }
             batchState != null -> BatchImportScreen(vm, batchState, vm::closeBatchImport)
             vm.maoyanSyncOpen -> MaoyanOrdersScreen(vm) { vm.maoyanSyncOpen = false }
             else -> {
@@ -174,7 +177,7 @@ class MainActivity : ComponentActivity() {
     if (vm.visionDialogOpen) VisionDialog(vm) { vm.visionDialogOpen = false }
     else if (vm.updates.screen != null) UpdateDialog(vm.updates)
     else if (vm.clipboardEnabled && !vm.busy && !menu && !discard && vm.draft == null &&
-        !vm.importOpen && vm.dateChoice == null && !vm.maoyanSyncOpen && vm.batchImport == null
+        !vm.importOpen && vm.dateChoice == null && !vm.maoyanSyncOpen && vm.concertSearch == null && vm.batchImport == null
     ) ClipboardImport(vm)
     if (discard) Confirm("放弃本次编辑？", "未保存的内容将丢失。", "放弃", { discard = false }) {
         vm.edit(null); discard = false

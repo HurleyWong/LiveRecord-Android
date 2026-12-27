@@ -79,24 +79,31 @@ import androidx.compose.ui.unit.*
                     Cover(vm,e,Modifier.size(70.dp).clip(CircleShape).clickable{pick.launch("image/*")},edit=true)
                     Column(Modifier.weight(1f).padding(start=16.dp)) {
                         Text(if(album)"专辑封面" else "演出海报",fontSize=17.sp)
-                        Text(if((e.hasImage && !vm.removePhoto) || vm.newImage!=null)"更换图片" else "选择图片",
-                            Modifier.clickable{pick.launch("image/*")}.padding(vertical=7.dp),color=colors.primary,fontSize=14.sp)
+                        Row(horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                            Text(if((e.hasImage && !vm.removePhoto) || vm.newImage!=null)"更换图片" else "选择图片",
+                                Modifier.clickable{pick.launch("image/*")}.padding(vertical=7.dp),color=colors.primary,fontSize=14.sp)
+                            if(!album) {
+                                Text("在线搜海报",
+                                    Modifier.clickable{vm.openConcertSearch(posterOnly=true)}.padding(vertical=7.dp),
+                                    color=colors.primary,fontSize=14.sp)
+                            }
+                        }
                     }
                     if(vm.newImage!=null || (e.hasImage && !vm.removePhoto))
                         Tool(Icons.Outlined.Delete,"移除图片",colors.error){vm.newImage=null;vm.removePhoto=true}
                 }
                 Line()
                 if(!album) {
+                    Cell("联网搜索演出并补全",Icons.Rounded.TravelExplore,value="含海报",tone=tones[0]){
+                        vm.openConcertSearch(posterOnly=false)
+                    }
+                    Line()
                     Cell("识别演出截图",Icons.Rounded.DocumentScanner,
                         value=if(vm.visionConfig.active) vm.visionConfig.provider.label else "",
                         tone=tones[1]){screenshot.launch("image/*")}
                     Line()
-                    if(e.id==0L) {
-                        Cell("同步猫眼历史订单",Icons.Rounded.CloudSync,tone=tones[2]){vm.edit(null);vm.maoyanSyncOpen=true}
-                        Line()
-                    }
                 }
-                Cell("导入链接",Icons.Rounded.Link,tone=tones[0]){vm.importOpen=true}
+                Cell("导入链接",Icons.Rounded.Link,tone=tones[2]){vm.importOpen=true}
             }
             Block(if(album)"专辑信息" else "演出信息") {
                 Field(if(album)"专辑名称 *" else "演出名称 *",e.title){vm.draft=e.copy(title=it)}

@@ -2,12 +2,18 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.12 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.12) · Android 8.0 及以上 · 本地 SQLite · 离线截图识别可用，同步猫眼订单、AI 视觉识别、导入链接与在线匹配需要联网
+[下载 v0.0.13 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.13) · Android 8.0 及以上 · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
+
+## 0.0.13 更新
+
+- 新增「联网搜索演出并补全」：不限购票平台（无论包厢票、转赠票、纷玩岛、猫眼、大麦或已下架的老演出），只需输入歌手、演出名称、城市或年份中的任意线索，即可并行检索猫眼/纷玩岛/票星球目录与全网公开历史演出资讯，自动补全完整演出名称、艺人、城市、场馆、场次日期与参考票档。
+- 新增「官方海报在线挑选」：搜索演出时同步检索多张高清候选海报供横向点选；编辑页海报栏新增「在线搜海报」按钮，彻底解决离线识别或手动录入后海报空白的问题。
+- 升级截图识别后的「全网匹配信息与官方海报」：即使历史演出已在票务平台下架，也能通过全网检索补齐海报与缺失字段；如配置了 AI 密钥，还可自动对全网搜索摘要进行精细整理。
 
 ## 0.0.12 更新
 

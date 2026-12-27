@@ -77,9 +77,8 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot: () -> Unit) {
                                 TextButton({
                                     keyboard?.hide()
                                     vm.closeImport()
-                                    vm.edit(null)
-                                    vm.maoyanSyncOpen = true
-                                }) { Text("同步猫眼订单") }
+                                    vm.openConcertSearch(posterOnly = false)
+                                }) { Text("联网搜索演出与海报") }
                                 TextButton({
                                     keyboard?.hide()
                                     vm.visionDialogOpen = true
@@ -113,7 +112,7 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot: () -> Unit) {
                         if (vm.linkError.isNotEmpty()) Text(vm.linkError, color = colors.error)
                         val mini = TicketText.miniLink(vm.link)
                         if (!album && mini != null && Source.find(vm.link, false) == null) {
-                            Muted("微信短链无法直接解析。猫眼历史记录可用上方「同步猫眼订单」，或截图后点「选择截图」。", lines = 4)
+                            Muted("微信短链无法直接解析。推荐使用上方「联网搜索演出与海报」直接补全详情与海报，或截图后点「选择截图」。", lines = 4)
                             TextButton({
                                 val launch = ctx.packageManager.getLaunchIntentForPackage("com.tencent.mm")
                                 if (launch == null) vm.notifyUser("未找到微信，请粘贴演出网页链接或详情文字")
@@ -149,7 +148,7 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot: () -> Unit) {
                         Muted("请核对识别结果。截图本身不会保存为海报，可联网匹配官方海报与纠错。", lines = 3)
                         if (vm.enrichingPreview) {
                             LinearProgressIndicator(Modifier.fillMaxWidth())
-                            Muted("正在匹配猫眼/纷玩岛官方信息与海报…")
+                            Muted("正在全网匹配演出信息与官方海报…")
                         } else {
                             OutlinedButton(
                                 onClick = vm::enrichCurrentPreview,
@@ -157,7 +156,7 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot: () -> Unit) {
                             ) {
                                 Icon(Icons.Rounded.TravelExplore, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("联网匹配官方海报与信息")
+                                Text("全网匹配信息与官方海报")
                             }
                         }
                     } else if (!vm.priceOnly) Muted("未获取到图片，可在编辑页手动选择。", lines = 2)
