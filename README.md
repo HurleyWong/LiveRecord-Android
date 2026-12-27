@@ -2,17 +2,17 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.9 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.9) · Android 8.0 及以上 · 本地 SQLite · 截图识别可离线使用，导入链接和匹配在线曲库需要联网
+[下载 v0.0.10 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.10) · Android 8.0 及以上 · 本地 SQLite · 截图识别可离线使用，导入链接和匹配在线曲库需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
 
-## 0.0.9 更新
+## 0.0.10 更新
 
-- 复制支持的演出或专辑链接后，打开或切回 LiveRecord 即可看到新增提示。确认后自动进入对应的导入预览。
-- 编辑中会暂缓提示，已处理的同一次复制不会重复弹窗。可在「设置」关闭自动识别。
+- 「设置」新增「检查更新」，可查看 GitHub 上的最新正式版、更新说明和 APK 大小。
+- 支持私有仓库只读授权。下载后先校验文件、版本和签名，再选择保存位置。
 
 可直接覆盖安装，原有记录和视图偏好会保留。[查看历史版本](https://github.com/HurleyWong/LiveRecord-Android/releases)
 
@@ -27,6 +27,21 @@
 - 可搜索、筛选、按时间排序、切换海报墙和专辑墙。统计页汇总城市、演出类型、艺术家、状态与支出。支出只累计实付和其他费用。
 - 调用系统分享面板发送图片。分享卡片省略座位、金额与备注。上传的原图若有票码，分享前请自行遮挡。
 - 设置可切换浅色、深色和系统外观，导入或导出本地备份。
+
+## 检查更新
+
+点「设置」→「检查更新」。应用会查询 [GitHub 最新正式版](https://github.com/HurleyWong/LiveRecord-Android/releases/latest)，核对版本号和对应的 APK。仅在手动操作时联网检查，不会在后台下载或自动安装。
+
+私有仓库需要授权才能在应用内检查。也可点「直接查看 GitHub 发布页」，使用有仓库访问权限的 GitHub 账号登录后手动下载。
+
+1. 点「设置」→「GitHub 授权」→「前往 GitHub 创建令牌」。
+2. 在 GitHub 创建细粒度个人访问令牌。选择适当的有效期，在 **Repository access** 中点 **Only select repositories**，只勾选 **LiveRecord-Android**。将 **Contents** 设为 **Read-only**，无需写入权限。[GitHub 令牌设置说明](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
+3. 仅把令牌粘贴到手机上的授权框，点「保存并检查」。验证成功后，令牌使用 [Android Keystore](https://developer.android.com/privacy-and-security/keystore) 管理的密钥在本机加密保存，不包含在票夹备份中。可随时「移除本机授权」，彻底撤销令牌请在 GitHub 上删除。
+4. 发现新版本后，点「下载 APK」。通过文件大小、SHA-256、包名、版本和应用签名校验后，点「保存到手机」，再用文件管理打开 APK 覆盖安装。
+
+授权失效、网络异常、请求受限或发布页缺少对应安装包时会单独提示。没有可用校验值时，可前往 GitHub 核对发布信息。
+
+<img src="docs/updates.png" height="410" alt="设置页的检查更新和 GitHub 授权入口">
 
 ## 使用技巧
 
@@ -144,7 +159,7 @@ adb shell am instrument -w com.hurleywong.liverecord.test/com.hurleywong.liverec
 ./gradlew assembleRelease
 ```
 
-设备测试使用独立的 checks.sqlite，覆盖增删改查、大图、导入、导出、重复项、损坏文件、地图查询参数、分享卡片长标题、截图识别、剪贴板内容过滤和播放器跳转参数。发布构建生成未签名 APK。正式更新须用同一私钥经 apksigner 签名，并递增 versionCode。不要把签名文件、密码或个人数据库提交到仓库。
+设备测试使用独立的 checks.sqlite，覆盖增删改查、大图、导入、导出、重复项、损坏文件、地图查询参数、分享卡片长标题、截图识别、剪贴板内容过滤、播放器跳转参数、正式版与 APK 匹配及本机授权加密。发布构建生成未签名 APK。正式更新须用同一私钥经 apksigner 签名，并递增 versionCode。不要把签名文件、密码或个人数据库提交到仓库。
 
 发布前请用签名后的 APK 断网试一次「识别演出截图」，确认压缩后的包能加载中文模型并显示预览。
 

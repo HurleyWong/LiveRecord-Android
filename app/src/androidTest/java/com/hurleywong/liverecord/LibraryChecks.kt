@@ -35,6 +35,32 @@ class LibraryChecks : Instrumentation() {
         check(links.inspect(ClipData.newRawUri("url",url.toUri()))?.item==offer.item)
     }
 
+    private fun checkUpdates() {
+        val json="""{"tag_name":"v0.0.10","draft":false,"prerelease":false,"body":"release notes",
+            "assets":[{"id":7,"name":"other.apk","state":"uploaded","size":400},
+            {"id":8,"name":"LiveRecord-Android-0.0.10.apk.sha256","state":"uploaded","size":95},
+            {"id":9,"name":"LiveRecord-Android-0.0.10.apk","state":"uploaded","size":32000,
+             "digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}"""
+        val release=GitHubReleases.parse(json)
+        check(release.version=="0.0.10" && release.assetId==9L && release.digest?.length==64)
+        check(release.fileName=="LiveRecord-Android-0.0.10.apk" && release.notes=="release notes")
+        check(GitHubReleases.parse(json.replace("sha256:","unknown:")).digest==null)
+        for(bad in listOf(json.replaceFirst("false","true"),json.replace("prerelease\":false","prerelease\":true"),
+            json.replace("uploaded","starter"),json.replace("v0.0.10","v0.0.11"),json.replace("32000","0")))
+            check(runCatching { GitHubReleases.parse(bad) }.exceptionOrNull() is UpdateError)
+        val keyName="update-test-only"
+        val access=UpdateAccess(targetContext,keyName)
+        try {
+            access.clear()
+            check(!access.saved && access.read()==null)
+            val dummy="test-only-data"
+            access.save(dummy)
+            check(UpdateAccess(targetContext,keyName).read()==dummy)
+            check(targetContext.getSharedPreferences(keyName,0).getString("token","")!=dummy)
+        } finally { access.clear() }
+        check(!access.saved)
+    }
+
     private fun checkRecognition() {
         val bitmap=android.graphics.Bitmap.createBitmap(1080,1420,android.graphics.Bitmap.Config.ARGB_8888)
         val page=android.graphics.Canvas(bitmap)
@@ -82,6 +108,7 @@ class LibraryChecks : Instrumentation() {
         val file = File.createTempFile("test",".sqlite",ctx.cacheDir)
         val db = Library(ctx,name)
         val result = runCatching {
+            checkUpdates()
             checkClipboard()
             checkPlayers()
             checkRecognition()

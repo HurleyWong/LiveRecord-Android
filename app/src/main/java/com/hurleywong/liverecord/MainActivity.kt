@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
             vm.notifyUser("请在添加演出时选择详情页截图")
             return
         }
-        if(vm.draft!=null || vm.importOpen || vm.dateChoice!=null || (vm.busy && !initial)) {
+        if(vm.draft!=null || vm.importOpen || vm.dateChoice!=null || vm.updates.screen!=null || (vm.busy && !initial)) {
             vm.notifyUser("请先完成当前操作，再分享演出截图")
             return
         }
@@ -131,7 +131,8 @@ class MainActivity : ComponentActivity() {
             Box(contentAlignment=Alignment.Center){CircularProgressIndicator()}
         }
     }
-    if(vm.clipboardEnabled && !vm.busy && !menu && !discard && vm.draft==null &&
+    if(vm.updates.screen!=null) UpdateDialog(vm.updates)
+    else if(vm.clipboardEnabled && !vm.busy && !menu && !discard && vm.draft==null &&
         !vm.importOpen && vm.dateChoice==null) ClipboardImport(vm)
     if(discard) Confirm("放弃本次编辑？","未保存的内容将丢失。","放弃",{discard=false}) {
         vm.edit(null);discard=false

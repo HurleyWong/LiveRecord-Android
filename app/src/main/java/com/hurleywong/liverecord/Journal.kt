@@ -10,6 +10,7 @@ import kotlinx.coroutines.*
 
 class Journal(app: Application) : AndroidViewModel(app) {
     val db = Library(app)
+    internal val updates=AppUpdates(app,viewModelScope)
     private val prefs = app.getSharedPreferences("appearance",0)
     internal val clipboardLinks=ClipboardLinks(prefs)
     var clipboardEnabled by mutableStateOf(prefs.getBoolean("clipboardEnabled",true))
@@ -263,5 +264,5 @@ class Journal(app: Application) : AndroidViewModel(app) {
         val intent = withContext(Dispatchers.IO) { makeCard(app,e,db.image(e)) }
         app.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
     }
-    override fun onCleared() { db.close() }
+    override fun onCleared() { updates.close(); db.close() }
 }

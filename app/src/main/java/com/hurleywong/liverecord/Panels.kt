@@ -211,6 +211,13 @@ import kotlin.math.roundToInt
                 Title("LiveRecord")
             }
             Muted("演出 ${vm.entries.count{!it.album}} 场    ·    专辑 ${vm.entries.count{it.album}} 张")
+            Block("应用更新") {
+                Cell("检查更新",Icons.Rounded.SystemUpdate,"v"+BuildConfig.VERSION_NAME,tones[0]) { vm.updates.check() }
+                Line(60)
+                Cell("GitHub 授权",Icons.Outlined.Key,if(vm.updates.authorized) "已保存" else "未设置",tones[2]) {
+                    vm.updates.configure()
+                }
+            }
             Block("外观") {
                 val icons=listOf(Icons.Outlined.BrightnessAuto,Icons.Outlined.LightMode,Icons.Outlined.DarkMode)
                 listOf("跟随系统","浅色","深色").forEachIndexed { i,mode->
