@@ -9,9 +9,9 @@ android {
         applicationId = "com.hurleywong.liverecord"
         minSdk = 26
         targetSdk = 37
-        versionCode = 19
+        versionCode = 20
         testInstrumentationRunner = "com.hurleywong.liverecord.LibraryChecks"
-        versionName = "0.0.19"
+        versionName = "1.0.0"
     }
     androidResources {
         localeFilters += listOf("zh", "zh-rCN", "en")
