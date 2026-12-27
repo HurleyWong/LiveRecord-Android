@@ -59,6 +59,17 @@ class LibraryChecks : Instrumentation() {
             check(targetContext.getSharedPreferences(keyName,0).getString("token","")!=dummy)
         } finally { access.clear() }
         check(!access.saved)
+        val visionKey="vision-test-only"
+        val vision=VisionAccess(targetContext,visionKey)
+        try {
+            vision.clearKey()
+            check(!vision.saved && vision.readKey()==null)
+            val dummy="sk-test-only-vision-key"
+            vision.saveKey(dummy)
+            check(VisionAccess(targetContext,visionKey).readKey()==dummy)
+            check(targetContext.getSharedPreferences(visionKey,0).getString("key","")!=dummy)
+        } finally { vision.clearKey() }
+        check(!vision.saved)
     }
 
     private fun checkRecognition() {

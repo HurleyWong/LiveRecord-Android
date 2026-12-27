@@ -26,7 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
-@Composable fun Collection(vm:Journal,list:List<Entry>,wide:Boolean,focus:Entry?,openMenu:()->Unit) {
+@Composable fun Collection(vm:Journal,list:List<Entry>,wide:Boolean,focus:Entry?,pickBatch:()->Unit,openMenu:()->Unit) {
     val album=vm.album
     val library=remember(vm.entries,album){vm.entries.filter{ it.album==album }}
     val focusManager=LocalFocusManager.current
@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.*
         if(library.isNotEmpty()) Filters(vm,library)
         Line(0)
         when {
-            library.isEmpty() -> Welcome(vm)
+            library.isEmpty() -> Welcome(vm,pickBatch)
             list.isEmpty() -> Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally) {
                 Icon(Icons.Rounded.SearchOff,null,Modifier.size(62.dp),tint=colors.outline)
@@ -93,9 +93,18 @@ import androidx.compose.ui.unit.*
     }
 }
 
-@Composable fun Options(vm:Journal,modifier:Modifier,dismiss:()->Unit) {
-    Surface(modifier.width(194.dp),shape=bubble,color=colors.surfaceContainerHigh,shadowElevation=8.dp) {
+@Composable fun Options(vm:Journal,modifier:Modifier,pickBatch:()->Unit,dismiss:()->Unit) {
+    Surface(modifier.width(210.dp),shape=bubble,color=colors.surfaceContainerHigh,shadowElevation=8.dp) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical=6.dp)) {
+            if(!vm.album) {
+                DropdownMenuItem(text={Text("同步猫眼历史订单")},
+                    leadingIcon={Icon(Icons.Rounded.CloudSync,null)},
+                    onClick={dismiss();vm.maoyanSyncOpen=true})
+                DropdownMenuItem(text={Text("批量识别历史截图")},
+                    leadingIcon={Icon(Icons.Rounded.PhotoLibrary,null)},
+                    onClick={dismiss();pickBatch()})
+                HorizontalDivider(Modifier.padding(vertical=4.dp),thickness=.6.dp,color=colors.outlineVariant)
+            }
             DropdownMenuItem(text={Text(if(vm.wall)"切换列表" else if(vm.album)"专辑墙" else "海报墙")},
                 leadingIcon={Icon(if(vm.wall)Icons.AutoMirrored.Rounded.ViewList else Icons.Outlined.GridView,null)},
                 onClick={dismiss();vm.toggleWall()})
@@ -230,7 +239,7 @@ import androidx.compose.ui.unit.*
     }
 }
 
-@Composable private fun ColumnScope.Welcome(vm:Journal) {
+@Composable private fun ColumnScope.Welcome(vm:Journal,pickBatch:()->Unit) {
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom=88.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
         Emblem(vm.album,142.dp)
@@ -238,6 +247,16 @@ import androidx.compose.ui.unit.*
         Spacer(Modifier.height(9.dp))
         Muted(if(vm.album)"保存曲目、封面和听后感" else "把演出票根和散场后的感想留在这里",lines=2)
         Spacer(Modifier.height(19.dp))
+        if(!vm.album) {
+            TextButton(onClick={vm.maoyanSyncOpen=true}) {
+                Icon(Icons.Rounded.CloudSync,null,Modifier.size(21.dp))
+                Text("同步猫眼历史订单",Modifier.padding(start=7.dp),fontSize=15.sp)
+            }
+            TextButton(onClick=pickBatch) {
+                Icon(Icons.Rounded.PhotoLibrary,null,Modifier.size(21.dp))
+                Text("批量识别历史截图",Modifier.padding(start=7.dp),fontSize=15.sp)
+            }
+        }
         TextButton(onClick={vm.edit(Entry(vm.album));vm.importOpen=true}) {
             Icon(Icons.Rounded.Link,null,Modifier.size(21.dp))
             Text("从链接导入",Modifier.padding(start=7.dp),fontSize=15.sp)

@@ -113,7 +113,8 @@ data class Source(val platform: Platform, val id: String, val country: String = 
 data class Parsed(
     val title: String, val artist: String = "", val city: String = "", val venue: String = "",
     val dateText: String = "", val tracks: List<String> = emptyList(), val image: String = "",
-    val priceText: String = ""
+    val priceText: String = "", val paidPrice: String = "", val seat: String = "",
+    val status: String = "", val category: String = ""
 ) {
     private val dayMatch = Regex("""(?<!\d)(\d{4})[年./-](\d{1,2})[月./-](\d{1,2})(?!\d)""").find(dateText)
     val day = dayMatch?.destructured?.let { (y,m,d) ->
@@ -127,11 +128,22 @@ data class Parsed(
     }
     val ticketPrices get() = TicketText.prices(priceText)
     val singlePrice get() = ticketPrices.singleOrNull()?.takeIf { !priceText.contains("起") }
-    fun applyTo(e: Entry,face:String=""): Entry = e.copy(
-        face=face.takeIf { !e.album && it.isNotBlank() && validPrice(it) } ?: e.face,
-        title=title.ifBlank { e.title }, artist=artist.ifBlank { e.artist },
-        city=city.ifBlank { e.city }, venue=venue.ifBlank { e.venue },
-        date=day?.atTime(if(e.album) LocalTime.MIDNIGHT else time ?: e.date?.toLocalTime() ?: LocalTime.of(19,30)) ?: e.date,
-        tracks=tracks.joinToString("\n").ifBlank { e.tracks }
-    )
+    fun applyTo(e: Entry,face:String=""): Entry {
+        val cleanFace = face.takeIf { !e.album && it.isNotBlank() && validPrice(it) }
+        val cleanPaid = paidPrice.takeIf { !e.album && it.isNotBlank() && validPrice(it) }
+        val cleanSeat = seat.trim().take(120)
+        val cleanCategory = category.takeIf { !e.album && it in categories }
+        val cleanStatus = status.takeIf { !e.album && e.id == 0L && it in statuses(false) }
+        return e.copy(
+            face=cleanFace ?: e.face,
+            price=cleanPaid ?: e.price,
+            seat=cleanSeat.ifBlank { e.seat },
+            category=cleanCategory ?: e.category,
+            status=cleanStatus ?: e.status,
+            title=title.ifBlank { e.title }, artist=artist.ifBlank { e.artist },
+            city=city.ifBlank { e.city }, venue=venue.ifBlank { e.venue },
+            date=day?.atTime(if(e.album) LocalTime.MIDNIGHT else time ?: e.date?.toLocalTime() ?: LocalTime.of(19,30)) ?: e.date,
+            tracks=tracks.joinToString("\n").ifBlank { e.tracks }
+        )
+    }
 }

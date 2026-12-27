@@ -87,8 +87,14 @@ import androidx.compose.ui.unit.*
                 }
                 Line()
                 if(!album) {
-                    Cell("识别演出截图",Icons.Rounded.DocumentScanner,tone=tones[1]){screenshot.launch("image/*")}
+                    Cell("识别演出截图",Icons.Rounded.DocumentScanner,
+                        value=if(vm.visionConfig.active) vm.visionConfig.provider.label else "",
+                        tone=tones[1]){screenshot.launch("image/*")}
                     Line()
+                    if(e.id==0L) {
+                        Cell("同步猫眼历史订单",Icons.Rounded.CloudSync,tone=tones[2]){vm.edit(null);vm.maoyanSyncOpen=true}
+                        Line()
+                    }
                 }
                 Cell("导入链接",Icons.Rounded.Link,tone=tones[0]){vm.importOpen=true}
             }

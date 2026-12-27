@@ -2,12 +2,20 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.11 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.11) · Android 8.0 及以上 · 本地 SQLite · 截图识别可离线使用，导入链接和匹配在线曲库需要联网
+[下载 v0.0.12 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.12) · Android 8.0 及以上 · 本地 SQLite · 离线截图识别可用，同步猫眼订单、AI 视觉识别、导入链接与在线匹配需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
+
+## 0.0.12 更新
+
+- 新增「同步猫眼历史订单」：在票夹右上角「更多」、添加演出页或「设置 → 导入」中打开内置浏览器，自行登录猫眼 H5 订单页后即可一键分页读取全部历史与待看演出订单，自动过滤已退款/关闭订单和重复记录，并批量下载海报导入。登录态仅存本机，可随时清除。
+- 升级截图识别与批量导入：
+  - 新增可选的「AI 视觉识别」（设置 → 导入 → AI 视觉识别），支持配置通义千问 VL、Gemini、智谱 GLM、豆包视觉、OpenAI 或自定义 OpenAI 兼容接口；API Key 使用 Android Keystore 加密存本机、不经第三方中转，支持单张订单/电子票截图与多场票夹列表长图一次识别。
+  - 优化本机离线 OCR：适配猫眼与纷玩岛订单/电子票版面，自动合并左右成对字段（实付款、票面价、座位号等）、屏蔽下单/支付时间干扰，并支持单张或批量识别后「联网匹配官方海报与信息」。
+  - 新增「批量识别历史截图」及多图系统分享接收，一次最多可选 20 张历史订单/票夹截图统一核对导入。
 
 ## 0.0.11 更新
 

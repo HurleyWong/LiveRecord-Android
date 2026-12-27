@@ -199,7 +199,7 @@ import kotlin.math.roundToInt
     }
 }
 
-@Composable fun Settings(vm:Journal,wide:Boolean) {
+@Composable fun Settings(vm:Journal,wide:Boolean,pickBatch:()->Unit) {
     val backup=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")){it?.let(vm::backup)}
     val merge=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()){it?.let(vm::restore)}
     var confirm by remember {mutableStateOf(false)}
@@ -241,6 +241,18 @@ import kotlin.math.roundToInt
                     }
                     Switch(checked=vm.clipboardEnabled,onCheckedChange=null)
                 }
+                Line(60)
+                Cell("AI 视觉识别",Icons.Rounded.AutoAwesome,vm.visionConfig.summary,tones[1]) {
+                    vm.visionDialogOpen=true
+                }
+                Line(60)
+                Cell("同步猫眼历史订单",Icons.Rounded.CloudSync,tone=tones[2]) {
+                    vm.maoyanSyncOpen=true
+                }
+                Line(60)
+                Cell("批量识别历史截图",Icons.Rounded.PhotoLibrary,tone=tones[3]) {
+                    pickBatch()
+                }
             }
             Block("本机数据") {
                 Cell("导出备份",Icons.Outlined.CloudDownload,tone=tones[2]){backup.launch("LiveRecord-${LocalDate.now()}.sqlite")}
@@ -280,7 +292,7 @@ import kotlin.math.roundToInt
     Block("使用提示") {
         Info(Icons.Outlined.Edit,"添加记录","轻触底部铅笔，手动填写或导入链接。")
         Info(Icons.Outlined.Link,"支持的平台","演出支持纷玩岛、猫眼、大麦和秀动，专辑支持豆瓣音乐和 Apple Music。")
-        Info(Icons.Outlined.DocumentScanner,"微信小程序","截取演出详情页，分享到 LiveRecord，或在「添加演出」中点「识别演出截图」。")
+        Info(Icons.Outlined.DocumentScanner,"历史订单与截图","猫眼可在票夹「更多」中同步全部历史订单；纷玩岛与任意平台支持批量截图识别，可在设置配置 AI 视觉识别提升准确率。")
         Info(Icons.Outlined.PlayCircle,"播放歌曲","点曲目后，网易云音乐和 QQ 音乐会按歌名与艺人联网匹配，实际播放由播放器决定。")
         Info(Icons.Outlined.GridView,"浏览方式","点右上角菜单切换视图、调整排序或查看统计。")
         Info(Icons.Outlined.ViewWeek,"折叠屏","展开时可在列表旁查看和编辑记录。")
