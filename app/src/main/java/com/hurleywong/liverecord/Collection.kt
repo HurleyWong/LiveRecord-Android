@@ -1,7 +1,7 @@
 package com.hurleywong.liverecord
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
@@ -19,7 +19,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
 import androidx.compose.ui.focus.*
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -217,56 +221,59 @@ import androidx.compose.ui.unit.*
     LaunchedEffect(Unit) { requester.requestFocus() }
 }
 
-// OpenUI SegmentedControl-style filter bar with sliding raised pill and tabular counts.
+// OpenUI SegmentedControl-style filter bar drawn in Draw phase (no BoxWithConstraints subcomposition).
 @Composable private fun Filters(vm: Journal, all: List<Entry>) {
-    val options = listOf("") + statuses(vm.album)
+    val options = remember(vm.album) { listOf("") + statuses(vm.album) }
     val counts = remember(all) { all.groupingBy { it.status }.eachCount() }
     val raisedBg = if (night) colors.primaryContainer else colors.surface
-    val pillShadow = if (night) Color.Black.copy(.3f) else Color.Black.copy(.06f)
-    BoxWithConstraints(
+    val borderCol = colors.outlineVariant
+    val index = options.indexOf(vm.filter).coerceAtLeast(0)
+    val activeSlot = animateFloatAsState(
+        targetValue = index.toFloat(),
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 520f),
+        label = "filter"
+    )
+    Row(
         Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 10.dp)
             .background(colors.surfaceVariant, pillShape)
-            .border(0.8.dp, colors.outlineVariant.copy(.85f), pillShape)
+            .border(0.8.dp, borderCol.copy(.85f), pillShape)
             .padding(3.dp)
+            .drawBehind {
+                val segW = size.width / options.size
+                val left = segW * activeSlot.value
+                val r = size.height / 2f
+                drawRoundRect(raisedBg, Offset(left, 0f), Size(segW, size.height), CornerRadius(r, r))
+                drawRoundRect(borderCol, Offset(left, 0f), Size(segW, size.height), CornerRadius(r, r), style = Stroke(0.8.dp.toPx()))
+            }
     ) {
-        val width = maxWidth / options.size
-        val index = options.indexOf(vm.filter).coerceAtLeast(0)
-        val left by animateDpAsState(width * index, spring(stiffness = 520f), label = "filter")
-        Box(
-            Modifier.offset { IntOffset(left.roundToPx(), 0) }.width(width).height(34.dp)
-                .shadow(2.dp, pillShape, ambientColor = pillShadow, spotColor = pillShadow)
-                .background(raisedBg, pillShape)
-                .border(0.8.dp, colors.outlineVariant, pillShape)
-        )
-        Row(Modifier.fillMaxWidth()) {
-            options.forEach { option ->
-                val selected = vm.filter == option
-                val count = if (option.isEmpty()) all.size else counts[option] ?: 0
-                Row(
-                    Modifier.width(width).height(34.dp).clip(pillShape)
-                        .selectable(selected, role = Role.Tab) {
-                            vm.filter = option; vm.selected = null
-                        },
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+        options.forEach { option ->
+            val selected = vm.filter == option
+            val count = if (option.isEmpty()) all.size else counts[option] ?: 0
+            Row(
+                Modifier.weight(1f).height(34.dp).clip(pillShape)
+                    .selectable(selected, role = Role.Tab) {
+                        vm.filter = option; vm.selected = null
+                    },
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    option.ifEmpty { "全部" },
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+                    fontSize = 13.sp,
+                    maxLines = 1
+                )
+                if (count > 0) {
+                    Spacer(Modifier.width(4.dp))
                     Text(
-                        option.ifEmpty { "全部" },
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (selected) colors.onSurface else colors.onSurfaceVariant,
-                        fontSize = 13.sp,
+                        if (count > 99) "99+" else "$count",
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp,
+                        color = if (selected) colors.onSurfaceVariant else colors.outline,
+                        style = tnumStyle,
                         maxLines = 1
                     )
-                    if (count > 0 && width >= 72.dp) {
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            if (count > 99) "99+" else "$count",
-                            fontWeight = FontWeight.Medium,
-                            fontSize = 11.sp,
-                            color = if (selected) colors.onSurfaceVariant else colors.outline,
-                            style = tnumStyle
-                        )
-                    }
                 }
             }
         }

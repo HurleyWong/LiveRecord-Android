@@ -9,11 +9,26 @@ android {
         applicationId = "com.hurleywong.liverecord"
         minSdk = 26
         targetSdk = 37
-        versionCode = 17
+        versionCode = 18
         testInstrumentationRunner = "com.hurleywong.liverecord.LibraryChecks"
-        versionName = "0.0.17"
+        versionName = "0.0.18"
     }
-    packaging { jniLibs.useLegacyPackaging = true }
+    androidResources {
+        localeFilters += listOf("zh", "zh-rCN", "en")
+    }
+    packaging {
+        jniLibs.useLegacyPackaging = true
+        resources {
+            excludes += listOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "META-INF/*.version",
+                "META-INF/androidx.*",
+                "META-INF/*.kotlin_module",
+                "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json"
+            )
+        }
+    }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -23,6 +38,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            ndk {
+                abiFilters += "arm64-v8a"
+            }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

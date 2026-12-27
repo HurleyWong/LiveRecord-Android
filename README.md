@@ -2,12 +2,23 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.17 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.17) · Android 8.0 及以上 · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
+[下载 v0.0.18 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.18) · Android 8.0 及以上（arm64-v8a） · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
+
+## 0.0.18 更新
+
+- **应用深度瘦身（安装包体积缩减 60.6%）**：
+  - Release 包精准保留 64 位主流架构 `arm64-v8a`（剔除模拟器 `x86` / `x86_64` 与旧 32 位 `.so` 冗余库），裁剪多余语言资源（`resources.arsc` 由 278 KiB 降至 50 KiB）与调试元数据，开启 R8 日志剥离，安装包体积由 `20.25 MiB` 大幅降至 `7.99 MiB`（解压体积由 `45.58 MiB` 降至 `16.73 MiB`），同时完整保留离线中文截图 OCR 与全部功能。
+- **底部导航切换「设置」动画彻底顺滑**：
+  - 重构底部悬浮胶囊 `Dock` 架构：取消胶囊宽度伸缩与 `BoxWithConstraints` 子组合重排，切换至「设置」时右侧书写按钮纯 GPU `graphicsLayer` 柔滑淡出缩放，底部胶囊保持恒定宽度并平滑居中滑移，彻底消除动画掉帧与二次回弹卡顿。
+- **全链路性能优化**：
+  - 新增内存解码图片 `LruCache` 缓存与按条精准失效，票夹/专辑列表滚动与切换 Tab 零闪烁瞬间出图；列表缩略图按需轻量解码大幅降低内存占用。
+  - 优化 SQLite 读取（WAL 模式、循环外提升列索引、512 KiB 以内海报单次查询直出）。
+  - 将「设置」页升级为 `LazyColumn` 按需渲染，移除筛选条与外观切换条的 `BoxWithConstraints` 子组合，并通过 `drawWithCache` 缓存详情页底纹路径绘制。
 
 ## 0.0.17 更新
 

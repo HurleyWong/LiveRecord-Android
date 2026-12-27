@@ -2,8 +2,11 @@ package com.hurleywong.liverecord
 
 import android.app.Application
 import android.net.Uri
+import android.util.LruCache
 import android.widget.Toast
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
@@ -27,6 +30,35 @@ class Journal(app: Application) : AndroidViewModel(app) {
     internal var batchImport by mutableStateOf<BatchImportState?>(null)
     internal var sharePreview by mutableStateOf<ShareCardPreview?>(null)
     private var batchJob: Job? = null
+
+    // In-memory decoded bitmap cache (up to 32 MiB) so list scrolling & tab switching render covers on frame 0.
+    private val coverCache = object : LruCache<String, ImageBitmap>(
+        ((Runtime.getRuntime().maxMemory() / 1024L) / 8L).toInt().coerceIn(8192, 32768)
+    ) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            ((value.width.toLong() * value.height.toLong() * 4L) / 1024L).toInt().coerceAtLeast(1)
+    }
+
+    private fun coverKey(album: Boolean, id: Long, large: Boolean) =
+        "${if (album) 1 else 0}:$id:${if (large) 1 else 0}"
+
+    internal fun cachedCover(e: Entry, large: Boolean): ImageBitmap? =
+        if (e.id > 0L && e.hasImage) coverCache.get(coverKey(e.album, e.id, large)) else null
+
+    internal fun loadCover(e: Entry, large: Boolean): ImageBitmap? {
+        if (e.id <= 0L || !e.hasImage) return null
+        val key = coverKey(e.album, e.id, large)
+        coverCache.get(key)?.let { return it }
+        val maxDim = if (large) 1600 else 320
+        val img = runCatching { db.image(e)?.let { decode(it, maxDim)?.asImageBitmap() } }.getOrNull() ?: return null
+        coverCache.put(key, img)
+        return img
+    }
+
+    private fun evictCover(album: Boolean, id: Long) {
+        coverCache.remove(coverKey(album, id, false))
+        coverCache.remove(coverKey(album, id, true))
+    }
 
     fun openConcertSearch(posterOnly: Boolean = false) {
         val e = draft?.takeIf { !it.album }
@@ -625,9 +657,11 @@ class Journal(app: Application) : AndroidViewModel(app) {
         val e = draft ?: return
         e.error()?.let { notifyUser(it); return }
         runJob {
+            val changedPhoto = newImage != null || removePhoto
             val key = withContext(Dispatchers.IO) {
                 db.save(e.copy(title = e.title.trim(), city = e.city.trim(), artist = e.artist.trim()), newImage, removePhoto)
             }
+            if (changedPhoto) evictCover(e.album, key)
             edit(null)
             stats = false
             selected = key
@@ -638,6 +672,7 @@ class Journal(app: Application) : AndroidViewModel(app) {
     }
     fun delete(e: Entry) = runJob {
         withContext(Dispatchers.IO) { db.delete(e) }
+        evictCover(e.album, e.id)
         selected = null
         reload()
     }
@@ -651,6 +686,7 @@ class Journal(app: Application) : AndroidViewModel(app) {
     }
     fun restore(uri: Uri) = runJob {
         val n = withContext(Dispatchers.IO) { db.merge(uri) }
+        coverCache.evictAll()
         reload()
         notifyUser("已导入 $n 条，重复记录已跳过")
     }
@@ -679,6 +715,7 @@ class Journal(app: Application) : AndroidViewModel(app) {
     }
     override fun onCleared() {
         batchJob?.cancel()
+        coverCache.evictAll()
         updates.close()
         db.close()
     }

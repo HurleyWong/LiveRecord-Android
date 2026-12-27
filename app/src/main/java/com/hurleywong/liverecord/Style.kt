@@ -303,11 +303,26 @@ val tnumStyle = TextStyle(fontFeatureSettings = "tnum")
 ) {
     val photo = if (edit) vm.newImage else null
     val removed = edit && vm.removePhoto
-    val bmp by produceState<ImageBitmap?>(null, e.id, e.album, vm.revision, photo, removed, large) {
-        value = null
-        if (!removed && (photo != null || e.hasImage)) value = withContext(Dispatchers.IO) {
-            runCatching { (photo ?: vm.db.image(e))?.let { decode(it, if (large) 1600 else 512)?.asImageBitmap() } }.getOrNull()
+    val initial = remember(e.id, e.album, e.hasImage, edit, photo, removed, large) {
+        if (!removed && photo == null && e.hasImage) vm.cachedCover(e, large) else null
+    }
+    val bmp by produceState(initial, e.id, e.album, e.hasImage, vm.revision, photo, removed, large) {
+        if (removed || (photo == null && !e.hasImage)) {
+            value = null
+            return@produceState
         }
+        if (photo != null) {
+            value = withContext(Dispatchers.IO) {
+                runCatching { decode(photo, if (large) 1600 else 512)?.asImageBitmap() }.getOrNull()
+            }
+            return@produceState
+        }
+        val cached = vm.cachedCover(e, large)
+        if (cached != null) {
+            value = cached
+            return@produceState
+        }
+        value = withContext(Dispatchers.IO) { vm.loadCover(e, large) }
     }
     val tone = tones[(e.title.hashCode().and(Int.MAX_VALUE)) % tones.size]
     val brush = Brush.linearGradient(listOf(lerp(tone, Color.White, .20f), tone, lerp(tone, Color.Black, .14f)))
@@ -382,40 +397,68 @@ val tnumStyle = TextStyle(fontFeatureSettings = "tnum")
 @Composable fun MusicPaper(modifier: Modifier = Modifier) {
     val ink = colors.onSurface.copy(alpha = if (night) .048f else .042f)
     val bg = colors.background
-    Canvas(modifier.clipToBounds().background(bg)) {
-        val step = 70.dp.toPx()
-        val p = 1.25.dp.toPx()
-        for (y in 0..(size.height / step).toInt() + 1) for (x in 0..(size.width / step).toInt() + 1) {
-            val c = Offset(x * step + (y % 2) * step / 2, y * step)
-            val r = step * .125f
-            rotate(if ((x + y) % 2 == 0) 18f else -22f, c) {
+    Spacer(
+        modifier.clipToBounds().drawWithCache {
+            val step = 70.dp.toPx()
+            val p = 1.25.dp.toPx()
+            val strokePath = Path()
+            val dotPath = Path()
+            val strokeStyle = Stroke(p, cap = StrokeCap.Round)
+            fun addRotLine(cx: Float, cy: Float, cosA: Float, sinA: Float, x1: Float, y1: Float, x2: Float, y2: Float) {
+                strokePath.moveTo(cx + x1 * cosA - y1 * sinA, cy + x1 * sinA + y1 * cosA)
+                strokePath.lineTo(cx + x2 * cosA - y2 * sinA, cy + x2 * sinA + y2 * cosA)
+            }
+            val rows = (size.height / step).toInt() + 1
+            val cols = (size.width / step).toInt() + 1
+            for (y in 0..rows) for (x in 0..cols) {
+                val cx = x * step + (y % 2) * step / 2f
+                val cy = y * step
+                val r = step * .125f
+                val deg = if ((x + y) % 2 == 0) 18.0 else -22.0
+                val rad = Math.toRadians(deg)
+                val cosA = kotlin.math.cos(rad).toFloat()
+                val sinA = kotlin.math.sin(rad).toFloat()
                 when ((x + 3 * y) % 4) {
                     0 -> {
-                        drawCircle(ink, r, c, style = Stroke(p))
-                        drawCircle(ink, r * .32f, c, style = Stroke(p))
+                        strokePath.addOval(Rect(cx - r, cy - r, cx + r, cy + r))
+                        val r2 = r * .32f
+                        strokePath.addOval(Rect(cx - r2, cy - r2, cx + r2, cy + r2))
                     }
                     1 -> {
-                        drawCircle(ink, r * .45f, c + Offset(-r * .5f, r * .65f), style = Stroke(p))
-                        drawLine(ink, c + Offset(0f, r * .69f), c + Offset(0f, -r), p)
-                        drawLine(ink, c + Offset(0f, -r), c + Offset(r * .8f, -r * .7f), p)
+                        val nx = -r * .5f
+                        val ny = r * .65f
+                        val rnx = cx + nx * cosA - ny * sinA
+                        val rny = cy + nx * sinA + ny * cosA
+                        val nr = r * .45f
+                        strokePath.addOval(Rect(rnx - nr, rny - nr, rnx + nr, rny + nr))
+                        addRotLine(cx, cy, cosA, sinA, 0f, r * .69f, 0f, -r)
+                        addRotLine(cx, cy, cosA, sinA, 0f, -r, r * .8f, -r * .7f)
                     }
                     2 -> for (i in -2..2) {
                         val h = r * (1f - kotlin.math.abs(i) * .35f)
-                        drawLine(ink, c + Offset(i * r * .5f, h), c + Offset(i * r * .5f, -h), p, StrokeCap.Round)
+                        val bx = i * r * .5f
+                        addRotLine(cx, cy, cosA, sinA, bx, h, bx, -h)
                     }
                     else -> {
-                        drawRoundRect(
-                            ink,
-                            c - Offset(r, r * .7f),
-                            Size(2 * r, 1.4f * r),
-                            CornerRadius(3.dp.toPx()),
-                            style = Stroke(p)
-                        )
-                        drawLine(ink, c + Offset(r * .32f, -r * .65f), c + Offset(r * .32f, r * .65f), p)
+                        val hw = r
+                        val hh = r * .7f
+                        addRotLine(cx, cy, cosA, sinA, -hw, -hh, hw, -hh)
+                        addRotLine(cx, cy, cosA, sinA, hw, -hh, hw, hh)
+                        addRotLine(cx, cy, cosA, sinA, hw, hh, -hw, hh)
+                        addRotLine(cx, cy, cosA, sinA, -hw, hh, -hw, -hh)
+                        addRotLine(cx, cy, cosA, sinA, r * .32f, -r * .65f, r * .32f, r * .65f)
                     }
                 }
+                val dx = cx + step * .39f
+                val dy = cy + step * .23f
+                val dr = p * .85f
+                dotPath.addOval(Rect(dx - dr, dy - dr, dx + dr, dy + dr))
             }
-            drawCircle(ink, p * .85f, c + Offset(step * .39f, step * .23f))
+            onDrawBehind {
+                drawRect(bg)
+                drawPath(strokePath, ink, style = strokeStyle)
+                drawPath(dotPath, ink)
+            }
         }
-    }
+    )
 }

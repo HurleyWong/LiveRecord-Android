@@ -22,10 +22,15 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
+import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     private val vm by viewModels<Journal>()
@@ -185,41 +190,95 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+// Constant-width floating capsule that glides smoothly into center when entering Settings
+// (zero width stretching, zero BoxWithConstraints subcomposition, and pure Draw/Placement animation).
 @Composable private fun Dock(vm: Journal, modifier: Modifier) {
     val names = listOf("票夹", "专辑", "设置")
     val icons = listOf(Icons.Outlined.ConfirmationNumber, Icons.Outlined.Album, Icons.Outlined.Settings)
     val active = listOf(Icons.Rounded.ConfirmationNumber, Icons.Rounded.Album, Icons.Rounded.Settings)
     val glow = if (vm.tab == 2) colors.background else colors.surface
     val capsuleShadow = if (night) Color.Black.copy(.42f) else Color.Black.copy(.10f)
+    val pillFill = colors.primaryContainer
+    val pillBorder = colors.outlineVariant
+    val isSettings = vm.tab == 2
+    val settingsShift = animateFloatAsState(
+        targetValue = if (isSettings) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 420f),
+        label = "dockCenter"
+    )
+    val activeSlot = animateFloatAsState(
+        targetValue = vm.tab.toFloat(),
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 500f),
+        label = "dockTab"
+    )
     Box(
         modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, glow.copy(.96f)))),
         contentAlignment = Alignment.Center
     ) {
-        Row(
-            Modifier.widthIn(max = 428.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
+        Box(
+            Modifier.widthIn(max = 428.dp).fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp).height(60.dp)
         ) {
-            BoxWithConstraints(
-                Modifier.weight(1f).height(60.dp)
+            // Right edit FAB fades & scales out purely on GPU graphicsLayer without changing sibling layout width.
+            Box(
+                Modifier.align(Alignment.CenterEnd).zIndex(0f).size(56.dp)
+                    .graphicsLayer {
+                        val p = settingsShift.value
+                        val s = 1f - 0.34f * p
+                        scaleX = s
+                        scaleY = s
+                        alpha = (1f - p * 1.45f).coerceIn(0f, 1f)
+                        translationX = 8.dp.toPx() * p
+                    }
+                    .shadow(6.dp, CircleShape, ambientColor = capsuleShadow, spotColor = capsuleShadow)
+                    .background(colors.primary, CircleShape).clip(CircleShape)
+                    .then(
+                        if (!isSettings) Modifier.clickable(role = Role.Button) { vm.edit(Entry(vm.album)) }
+                        else Modifier
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.Edit,
+                    if (isSettings) null else if (vm.album) "添加专辑" else "添加演出",
+                    Modifier.size(23.dp),
+                    tint = colors.onPrimary
+                )
+            }
+
+            // Tab capsule keeps a constant width (fullWidth - 66dp) and glides +33dp to exact center on Settings.
+            Box(
+                Modifier.align(Alignment.CenterStart).zIndex(1f)
+                    .fillMaxWidth().padding(end = 66.dp).height(60.dp)
+                    .offset { IntOffset((33.dp.toPx() * settingsShift.value).roundToInt(), 0) }
                     .shadow(6.dp, CircleShape, ambientColor = capsuleShadow, spotColor = capsuleShadow)
                     .background(colors.surface.copy(.98f), CircleShape)
-                    .border(1.dp, colors.outlineVariant, CircleShape).padding(4.dp)
+                    .border(1.dp, colors.outlineVariant, CircleShape)
+                    .padding(4.dp)
             ) {
-                val width = maxWidth / 3
-                val left by animateDpAsState(width * vm.tab, spring(stiffness = 520f), label = "tab")
-                Box(
-                    Modifier.offset { IntOffset(left.roundToPx(), 0) }.width(width).fillMaxHeight()
-                        .background(colors.primaryContainer, CircleShape)
-                        .border(0.8.dp, colors.outlineVariant, CircleShape)
-                )
-                Row(Modifier.fillMaxSize()) {
+                Row(
+                    Modifier.fillMaxSize().drawBehind {
+                        val segW = size.width / 3f
+                        val left = segW * activeSlot.value
+                        val r = size.height / 2f
+                        drawRoundRect(pillFill, Offset(left, 0f), Size(segW, size.height), CornerRadius(r, r))
+                        drawRoundRect(
+                            pillBorder,
+                            Offset(left, 0f),
+                            Size(segW, size.height),
+                            CornerRadius(r, r),
+                            style = Stroke(0.8.dp.toPx())
+                        )
+                    }
+                ) {
                     names.forEachIndexed { i, name ->
                         val selected = vm.tab == i
                         val tint by animateColorAsState(if (selected) colors.onSurface else colors.onSurfaceVariant, label = "icon")
                         Column(
                             Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
                                 .selectable(selected, role = Role.Tab) { vm.switch(i) },
-                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
                             Icon(if (selected) active[i] else icons[i], null, Modifier.size(21.dp), tint = tint)
                             Text(
@@ -231,22 +290,6 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
-                }
-            }
-            AnimatedVisibility(vm.tab != 2, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
-                Box(
-                    Modifier.size(56.dp)
-                        .shadow(6.dp, CircleShape, ambientColor = capsuleShadow, spotColor = capsuleShadow)
-                        .background(colors.primary, CircleShape).clip(CircleShape)
-                        .clickable(role = Role.Button) { vm.edit(Entry(vm.album)) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Rounded.Edit,
-                        if (vm.album) "添加专辑" else "添加演出",
-                        Modifier.size(23.dp),
-                        tint = colors.onPrimary
-                    )
                 }
             }
         }

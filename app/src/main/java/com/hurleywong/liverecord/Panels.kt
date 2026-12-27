@@ -3,11 +3,12 @@ package com.hurleywong.liverecord
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.*
@@ -18,6 +19,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.*
@@ -472,92 +476,112 @@ internal data class ShareCardPreview(val entry: Entry, val file: File)
     Column(Modifier.fillMaxSize()) {
         SectionBar("设置", Icons.Rounded.Settings)
         Line(0)
-        Page(Modifier.background(colors.background), bottom = 104) {
-            if (!wide) {
-                Block {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        Emblem(false, 58.dp)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    "LiveRecord",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    letterSpacing = (-0.35).sp,
-                                    color = colors.onSurface
-                                )
-                                Badge("v" + BuildConfig.VERSION_NAME)
+        // Use LazyColumn so below-the-fold sections (backup, help tips) don't block the tab-switch frame.
+        LazyColumn(
+            Modifier.fillMaxSize().background(colors.background),
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 104.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            item("header") {
+                if (!wide) {
+                    Block {
+                        Row(
+                            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Emblem(false, 58.dp)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        "LiveRecord",
+                                        fontSize = 18.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = (-0.35).sp,
+                                        color = colors.onSurface
+                                    )
+                                    Badge("v" + BuildConfig.VERSION_NAME)
+                                }
+                                Muted("演出 $liveCount 场  ·  专辑 $albumCount 张")
                             }
-                            Muted("演出 $liveCount 场  ·  专辑 $albumCount 张")
                         }
                     }
-                }
-            } else {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Badge("演出 $liveCount 场")
-                    Badge("专辑 $albumCount 张")
-                }
-            }
-            Block("应用更新") {
-                Cell("检查更新", Icons.Rounded.SystemUpdate, "v" + BuildConfig.VERSION_NAME, tones[0]) { vm.updates.check() }
-                Line(60)
-                Cell("GitHub 授权", Icons.Outlined.Key, if (vm.updates.authorized) "已保存" else "未设置", tones[2]) {
-                    vm.updates.configure()
-                }
-            }
-            Block("外观") {
-                ThemeSegmentedControl(vm.theme, vm::appearance)
-            }
-            Block("导入") {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .toggleable(vm.clipboardEnabled, role = Role.Switch, onValueChange = vm::toggleClipboard)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Glyph(Icons.Outlined.ContentPaste, tones[1])
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("自动识别剪贴板链接", fontSize = 15.sp, color = colors.onSurface)
-                        Muted("仅在前台提示新增演出或专辑，确认后再联网。", lines = 4)
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Badge("演出 $liveCount 场")
+                        Badge("专辑 $albumCount 张")
                     }
-                    Switch(checked = vm.clipboardEnabled, onCheckedChange = null)
-                }
-                Line(60)
-                Cell("联网搜索演出与海报", Icons.Rounded.TravelExplore, tone = tones[0]) {
-                    vm.openConcertSearch(posterOnly = false)
-                }
-                Line(60)
-                Cell("AI 视觉识别", Icons.Rounded.AutoAwesome, vm.visionConfig.summary, tones[1]) {
-                    vm.visionDialogOpen = true
-                }
-                Line(60)
-                Cell("批量识别历史截图", Icons.Rounded.PhotoLibrary, tone = tones[3]) {
-                    pickBatch()
-                }
-                Line(60)
-                Cell("同步猫眼网页订单", Icons.Rounded.CloudSync, tone = tones[2]) {
-                    vm.maoyanSyncOpen = true
                 }
             }
-            Block("本机数据") {
-                Cell("导出备份", Icons.Outlined.CloudDownload, tone = tones[2]) { backup.launch("LiveRecord-${LocalDate.now()}.sqlite") }
-                Line(60)
-                Cell("导入备份或 iOS 数据库", Icons.Outlined.FolderOpen, tone = tones[0]) { confirm = true }
+            item("updates") {
+                Block("应用更新") {
+                    Cell("检查更新", Icons.Rounded.SystemUpdate, "v" + BuildConfig.VERSION_NAME, tones[0]) { vm.updates.check() }
+                    Line(60)
+                    Cell("GitHub 授权", Icons.Outlined.Key, if (vm.updates.authorized) "已保存" else "未设置", tones[2]) {
+                        vm.updates.configure()
+                    }
+                }
             }
-            Muted("卸载前请先备份。备份文件包含图片和个人记录，请妥善保存。", Modifier.fillMaxWidth().padding(horizontal = 6.dp), 4)
-            if (!wide) Help()
-            if (!wide) Muted("LiveRecord Android  v" + BuildConfig.VERSION_NAME)
+            item("appearance") {
+                Block("外观") {
+                    ThemeSegmentedControl(vm.theme, vm::appearance)
+                }
+            }
+            item("import") {
+                Block("导入") {
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .toggleable(vm.clipboardEnabled, role = Role.Switch, onValueChange = vm::toggleClipboard)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Glyph(Icons.Outlined.ContentPaste, tones[1])
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("自动识别剪贴板链接", fontSize = 15.sp, color = colors.onSurface)
+                            Muted("仅在前台提示新增演出或专辑，确认后再联网。", lines = 4)
+                        }
+                        Switch(checked = vm.clipboardEnabled, onCheckedChange = null)
+                    }
+                    Line(60)
+                    Cell("联网搜索演出与海报", Icons.Rounded.TravelExplore, tone = tones[0]) {
+                        vm.openConcertSearch(posterOnly = false)
+                    }
+                    Line(60)
+                    Cell("AI 视觉识别", Icons.Rounded.AutoAwesome, vm.visionConfig.summary, tones[1]) {
+                        vm.visionDialogOpen = true
+                    }
+                    Line(60)
+                    Cell("批量识别历史截图", Icons.Rounded.PhotoLibrary, tone = tones[3]) {
+                        pickBatch()
+                    }
+                    Line(60)
+                    Cell("同步猫眼网页订单", Icons.Rounded.CloudSync, tone = tones[2]) {
+                        vm.maoyanSyncOpen = true
+                    }
+                }
+            }
+            item("data") {
+                Block("本机数据") {
+                    Cell("导出备份", Icons.Outlined.CloudDownload, tone = tones[2]) { backup.launch("LiveRecord-${LocalDate.now()}.sqlite") }
+                    Line(60)
+                    Cell("导入备份或 iOS 数据库", Icons.Outlined.FolderOpen, tone = tones[0]) { confirm = true }
+                }
+            }
+            item("backup_note") {
+                Muted("卸载前请先备份。备份文件包含图片和个人记录，请妥善保存。", Modifier.fillMaxWidth().padding(horizontal = 6.dp), 4)
+            }
+            if (!wide) {
+                item("help") { Help() }
+                item("version") { Muted("LiveRecord Android  v" + BuildConfig.VERSION_NAME) }
+            }
         }
     }
     if (confirm) Confirm(
@@ -571,47 +595,49 @@ internal data class ShareCardPreview(val entry: Entry, val file: File)
 }
 
 @Composable private fun ThemeSegmentedControl(current: Int, select: (Int) -> Unit) {
-    val modes = listOf(
-        "跟随系统" to Icons.Outlined.BrightnessAuto,
-        "浅色" to Icons.Outlined.LightMode,
-        "深色" to Icons.Outlined.DarkMode
-    )
+    val modes = remember {
+        listOf(
+            "跟随系统" to Icons.Outlined.BrightnessAuto,
+            "浅色" to Icons.Outlined.LightMode,
+            "深色" to Icons.Outlined.DarkMode
+        )
+    }
     val raisedBg = if (night) colors.primaryContainer else colors.surface
-    val pillShadow = if (night) Color.Black.copy(.3f) else Color.Black.copy(.06f)
-    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-        BoxWithConstraints(
-            Modifier.fillMaxWidth()
-                .background(colors.surfaceVariant, pillShape)
-                .border(0.8.dp, colors.outlineVariant.copy(.85f), pillShape)
-                .padding(3.dp)
-        ) {
-            val width = maxWidth / modes.size
-            val left by animateDpAsState(width * current.coerceIn(0, 2), spring(stiffness = 520f), label = "theme")
-            Box(
-                Modifier.offset { IntOffset(left.roundToPx(), 0) }.width(width).height(38.dp)
-                    .shadow(2.dp, pillShape, ambientColor = pillShadow, spotColor = pillShadow)
-                    .background(raisedBg, pillShape)
-                    .border(0.8.dp, colors.outlineVariant, pillShape)
-            )
-            Row(Modifier.fillMaxWidth()) {
-                modes.forEachIndexed { i, (label, icon) ->
-                    val selected = current == i
-                    val tint = if (selected) colors.onSurface else colors.onSurfaceVariant
-                    Row(
-                        Modifier.width(width).height(38.dp).clip(pillShape)
-                            .selectable(selected, role = Role.RadioButton) { select(i) },
-                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(icon, null, Modifier.size(16.dp), tint = tint)
-                        Text(
-                            label,
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = tint
-                        )
-                    }
-                }
+    val borderCol = colors.outlineVariant
+    val activeSlot = animateFloatAsState(
+        targetValue = current.coerceIn(0, 2).toFloat(),
+        animationSpec = spring(dampingRatio = 0.88f, stiffness = 520f),
+        label = "theme"
+    )
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+            .background(colors.surfaceVariant, pillShape)
+            .border(0.8.dp, borderCol.copy(.85f), pillShape)
+            .padding(3.dp)
+            .drawBehind {
+                val segW = size.width / modes.size
+                val left = segW * activeSlot.value
+                val r = size.height / 2f
+                drawRoundRect(raisedBg, Offset(left, 0f), Size(segW, size.height), CornerRadius(r, r))
+                drawRoundRect(borderCol, Offset(left, 0f), Size(segW, size.height), CornerRadius(r, r), style = Stroke(0.8.dp.toPx()))
+            }
+    ) {
+        modes.forEachIndexed { i, (label, icon) ->
+            val selected = current == i
+            val tint = if (selected) colors.onSurface else colors.onSurfaceVariant
+            Row(
+                Modifier.weight(1f).height(38.dp).clip(pillShape)
+                    .selectable(selected, role = Role.RadioButton) { select(i) },
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(icon, null, Modifier.size(16.dp), tint = tint)
+                Text(
+                    label,
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    color = tint
+                )
             }
         }
     }
