@@ -43,4 +43,25 @@ class UpdateTest {
             }
         } finally { file.delete() }
     }
+
+    @Test fun cleanupRemovesOnlyCachedUpdateApks() {
+        val root = java.nio.file.Files.createTempDirectory("lr-cache").toFile()
+        try {
+            val updatesDir = File(root, AppUpdates.UPDATES_DIR).apply { mkdirs() }
+            val apk1 = File(updatesDir, "LiveRecord-Android-0.0.15.apk").apply { writeText("apk") }
+            val legacyApk = File(root, "update-12345.apk").apply { writeText("old") }
+            val cardsDir = File(root, "cards").apply { mkdirs() }
+            val card = File(cardsDir, "LiveRecord-card.png").apply { writeText("png") }
+            val other = File(root, "keep.txt").apply { writeText("keep") }
+
+            val removed = AppUpdates.cleanupStaleFiles(root)
+            assertEquals(2, removed)
+            assertFalse(apk1.exists())
+            assertFalse(legacyApk.exists())
+            assertTrue(card.exists())
+            assertTrue(other.exists())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
 }

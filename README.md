@@ -2,12 +2,17 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.14 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.14) · Android 8.0 及以上 · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
+[下载 v0.0.15 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.15) · Android 8.0 及以上 · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
+
+## 0.0.15 更新
+
+- 升级应用内更新体验：检查更新下载并校验完安装包后，不再要求手动保存到文件管理，而是直接调起 Android 系统安装器进行覆盖安装（首次需按提示授予「安装未知应用」权限，返回后自动调起）。
+- 新增安装包自动清理：更新安装完成后通过系统替换广播与启动自检自动删除临时 APK，取消安装时也会立刻清理，不占用手机存储空间。
 
 ## 0.0.14 更新
 
@@ -56,7 +61,7 @@
 1. 点「设置」→「GitHub 授权」→「前往 GitHub 创建令牌」。
 2. 在 GitHub 创建细粒度个人访问令牌。选择适当的有效期，在 **Repository access** 中点 **Only select repositories**，只勾选 **LiveRecord-Android**。将 **Contents** 设为 **Read-only**，无需写入权限。[GitHub 令牌设置说明](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens)
 3. 仅把令牌粘贴到手机上的授权框，点「保存并检查」。验证成功后，令牌使用 [Android Keystore](https://developer.android.com/privacy-and-security/keystore) 管理的密钥在本机加密保存，不包含在票夹备份中。可随时「移除本机授权」，彻底撤销令牌请在 GitHub 上删除。
-4. 发现新版本后，点「下载 APK」。通过文件大小、SHA-256、包名、版本和应用签名校验后，点「保存到手机」，再用文件管理打开 APK 覆盖安装。
+4. 发现新版本后，点「下载并安装」。通过文件大小、SHA-256、包名、版本和应用签名校验后，应用会直接调起系统安装器完成覆盖安装（首次会引导开启「安装未知应用」权限），安装完成或取消后自动删除临时安装包。
 
 授权失效、网络异常、请求受限或发布页缺少对应安装包时会单独提示。没有可用校验值时，可前往 GitHub 核对发布信息。
 
