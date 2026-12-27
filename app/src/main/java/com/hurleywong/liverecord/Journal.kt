@@ -25,7 +25,6 @@ class Journal(app: Application) : AndroidViewModel(app) {
     internal var visionConfig by mutableStateOf(visionAccess.config())
         private set
     var visionDialogOpen by mutableStateOf(false)
-    var maoyanSyncOpen by mutableStateOf(false)
     internal var concertSearch by mutableStateOf<ConcertSearchSession?>(null)
     internal var batchImport by mutableStateOf<BatchImportState?>(null)
     internal var sharePreview by mutableStateOf<ShareCardPreview?>(null)
@@ -120,7 +119,7 @@ class Journal(app: Application) : AndroidViewModel(app) {
     }
 
     internal fun addFromClipboard(item: ClipboardLink) {
-        if (busy || draft != null || importOpen || maoyanSyncOpen || concertSearch != null || batchImport != null || !clipboardEnabled) return
+        if (busy || draft != null || importOpen || concertSearch != null || batchImport != null || !clipboardEnabled) return
         switch(if (item.platform.album) 1 else 0)
         edit(Entry(item.platform.album))
         link = item.link
@@ -582,7 +581,7 @@ class Journal(app: Application) : AndroidViewModel(app) {
                 }
             }
             linkError = if (e.album) "请粘贴豆瓣 App 的专辑分享链接、豆瓣音乐详情页或 Apple Music 专辑链接。"
-            else if (TicketText.platform(link) != null) "微信短链无法直接解析。可使用「同步猫眼历史订单」或截取详情/订单页后点「选择截图」。"
+            else if (TicketText.platform(link) != null) "微信短链无法直接解析。推荐使用「联网搜索演出与海报」，或截取详情/订单页后点「选择截图」。"
             else if (priceOnly) "请粘贴纷玩岛、猫眼网页链接或带有「票价」的文字。"
             else "请粘贴纷玩岛、猫眼、大麦或秀动的演出详情链接。短链接请先在浏览器中展开。"
             return
@@ -685,10 +684,14 @@ class Journal(app: Application) : AndroidViewModel(app) {
         notifyUser("备份已导出")
     }
     fun restore(uri: Uri) = runJob {
-        val n = withContext(Dispatchers.IO) { db.merge(uri) }
-        coverCache.evictAll()
-        reload()
-        notifyUser("已导入 $n 条，重复记录已跳过")
+        try {
+            val n = withContext(Dispatchers.IO) { db.merge(uri) }
+            coverCache.evictAll()
+            reload()
+            notifyUser("已导入 $n 条，重复记录已跳过")
+        } catch (e: UnsupportedBackupException) {
+            notifyUser(e.message ?: "仅支持导入本应用导出的备份文件")
+        }
     }
     fun share(e: Entry) = runJob {
         val app = getApplication<Application>()

@@ -562,17 +562,13 @@ internal data class ShareCardPreview(val entry: Entry, val file: File)
                     Cell("批量识别历史截图", Icons.Rounded.PhotoLibrary, tone = tones[3]) {
                         pickBatch()
                     }
-                    Line(60)
-                    Cell("同步猫眼网页订单", Icons.Rounded.CloudSync, tone = tones[2]) {
-                        vm.maoyanSyncOpen = true
-                    }
                 }
             }
             item("data") {
                 Block("本机数据") {
                     Cell("导出备份", Icons.Outlined.CloudDownload, tone = tones[2]) { backup.launch("LiveRecord-${LocalDate.now()}.sqlite") }
                     Line(60)
-                    Cell("导入备份或 iOS 数据库", Icons.Outlined.FolderOpen, tone = tones[0]) { confirm = true }
+                    Cell("导入备份", Icons.Outlined.FolderOpen, tone = tones[0]) { confirm = true }
                 }
             }
             item("backup_note") {
@@ -585,8 +581,8 @@ internal data class ShareCardPreview(val entry: Entry, val file: File)
         }
     }
     if (confirm) Confirm(
-        "合并记录",
-        "请选择可信的 LiveRecord .sqlite 文件。现有记录将保留，相同字段的记录会跳过。",
+        "导入备份",
+        "请选择本应用导出的 LiveRecord 备份（.sqlite）文件，不支持导入 iOS 数据库。现有记录将保留，相同字段的记录会跳过。",
         "选择文件",
         { confirm = false }
     ) {

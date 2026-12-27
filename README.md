@@ -2,12 +2,17 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.18 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.18) · Android 8.0 及以上（arm64-v8a） · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
+[下载 v0.0.19 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.19) · Android 8.0 及以上（arm64-v8a） · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
+
+## 0.0.19 更新
+
+- 移除「同步猫眼网页订单」模块界面与入口，精简设置页与导入流程（推荐使用「联网搜索演出与海报」与截图识别）。
+- 调整「本机数据」导入策略：界面精简为「导入备份」，并在导入校验中仅接受本应用导出的 Android `.sqlite` 备份文件，明确拦截并提示不支持导入 iOS 数据库。
 
 ## 0.0.18 更新
 
@@ -188,13 +193,11 @@
   <img src="docs/stats.png" height="400" alt="内屏深色模式与演出统计">
 </p>
 
-## 从 iOS 迁移
+## 备份与恢复
 
-1. 从自己的 iOS 应用 Documents 目录取得完整的 liverecord.sqlite 副本。若在使用 WAL，先将数据库导出为包含全部已提交更改的单文件快照。
-2. 将副本传到 Android，打开「设置 → 导入备份或 iOS 数据库」，选择该文件。仅导入可信文件。
-3. 通过票夹和专辑核对数量，再用「导出备份」保存新副本。备份含原始图片和私人记录，未经加密。卸载应用会删除本地数据。
-
-导入读取 iOS 的 records 和 albums 表，按本机时区显示时间。合并保留现有内容，比较字段和图片，补齐重复记录的数量。已修改的记录可能被当作新记录。单张数据库图片最大 24 MiB。独立 watchlist 表、MusicKit 播放与会员支付未移植。本版没有会员数量限制。
+1. 在「设置 → 本机数据 → 导出备份」可将全部演出记录、专辑与图片导出为单个 `.sqlite` 备份文件。
+2. 换机或重装后，打开「设置 → 本机数据 → 导入备份」选择本应用导出的 `.sqlite` 备份文件即可合并恢复。
+3. 合并会保留现有内容，比较字段与图片并跳过重复记录。仅支持导入本应用导出的 Android 备份文件，不支持导入 iOS 数据库。备份含原始图片和个人记录，未经加密，卸载应用会删除本地数据。
 
 ## 界面与开源组件
 

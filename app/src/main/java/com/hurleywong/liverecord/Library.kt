@@ -11,6 +11,27 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 
+internal class UnsupportedBackupException(message: String) : IllegalArgumentException(message)
+
+internal object BackupValidator {
+    private val requiredTables = setOf("records", "albums", "android_metadata")
+    private val allowedTables = setOf("records", "albums", "android_metadata", "sqlite_sequence")
+    private val iosOnlyTables = setOf("watchlist")
+
+    fun validate(tables: Set<String>) {
+        val lower = tables.map { it.lowercase() }.toSet()
+        if (lower.any { it in iosOnlyTables || it.startsWith("z_") || it.startsWith("zrecord") || it.startsWith("zalbum") }) {
+            throw UnsupportedBackupException("仅支持导入本应用导出的备份文件，不支持导入 iOS 数据库")
+        }
+        if ("android_metadata" !in lower && ("records" in lower || "albums" in lower)) {
+            throw UnsupportedBackupException("仅支持导入本应用导出的 Android 备份文件，不支持导入 iOS 数据库")
+        }
+        if (!requiredTables.all { it in lower } || !lower.all { it in allowedTables }) {
+            throw UnsupportedBackupException("文件不是有效的 LiveRecord 备份文件")
+        }
+    }
+}
+
 class Library(private val context: Context, name: String = "liverecord.sqlite") : SQLiteOpenHelper(context, name, null, 1) {
     init {
         setWriteAheadLoggingEnabled(true)
@@ -83,7 +104,7 @@ class Library(private val context: Context, name: String = "liverecord.sqlite") 
         }
     }
 
-    // Fetch typical posters (<= 512 KiB) in one query; read huge iOS blobs in 512 KiB chunks to fit CursorWindow.
+    // Fetch typical posters (<= 512 KiB) in one query; read huge blobs in 512 KiB chunks to fit CursorWindow.
     @Synchronized fun image(e: Entry, db: SQLiteDatabase = readableDatabase): ByteArray? {
         if (!e.hasImage) return null
         val from = " FROM ${e.table} WHERE id=?"
@@ -145,6 +166,12 @@ class Library(private val context: Context, name: String = "liverecord.sqlite") 
                 tmp.outputStream().use { input.copyTo(it) }
             }
             SQLiteDatabase.openDatabase(tmp.path, null, SQLiteDatabase.OPEN_READONLY).use { source ->
+                val tables = buildSet {
+                    source.rawQuery("SELECT name FROM sqlite_master WHERE type='table'", null).use { c ->
+                        while (c.moveToNext()) add(c.getString(0).orEmpty())
+                    }
+                }
+                BackupValidator.validate(tables)
                 val target = writableDatabase
                 // Account for multiplicity and different pictures on otherwise identical tickets.
                 fun fingerprint(item: Entry, image: ByteArray?): Pair<Entry, List<Byte>?> {
