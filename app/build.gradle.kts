@@ -9,9 +9,9 @@ android {
         applicationId = "com.hurleywong.liverecord"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
+        versionCode = 14
         testInstrumentationRunner = "com.hurleywong.liverecord.LibraryChecks"
-        versionName = "0.0.13"
+        versionName = "0.0.14"
     }
     packaging { jniLibs.useLegacyPackaging = true }
     buildFeatures { compose = true; buildConfig = true }

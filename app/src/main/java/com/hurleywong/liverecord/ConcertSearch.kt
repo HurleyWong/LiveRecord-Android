@@ -135,14 +135,13 @@ internal object ConcertSearch {
         if (text.length < 2) return@withContext ConcertSearchResult(text, emptyList(), emptyList(), "请输入至少 2 个字的搜索词")
         val ticketQuery = query.artist.ifBlank { query.keyword.ifBlank { text } }.trim()
         val webQuery = buildWebQuery(query)
-        val posterQuery = buildPosterQuery(query)
 
         coroutineScope {
             val maoyanDef = async { runCatching { OnlineCatalog.searchMaoyan(ticketQuery) }.getOrDefault(emptyList()) }
             val liveLabDef = async { runCatching { searchLiveLab(query) }.getOrDefault(emptyList()) }
             val pxqDef = async { runCatching { searchPiaoxingqiu(ticketQuery) }.getOrDefault(emptyList()) }
             val webDef = async { runCatching { searchWebSnippets(webQuery) }.getOrDefault(emptyList()) }
-            val postersDef = async { runCatching { searchPosters(posterQuery) }.getOrDefault(emptyList()) }
+            val postersDef = async { runCatching { searchPostersMulti(query, page = 0) }.getOrDefault(emptyList()) }
 
             val platformHits = filterAndRankPlatformHits(
                 query,
@@ -151,7 +150,7 @@ internal object ConcertSearch {
             val webSnippets = webDef.await()
             val webPosters = postersDef.await()
 
-            val posters = mergePosters(platformHits, webPosters)
+            val posters = mergePosters(platformHits, webPosters, query.city)
             val topPoster = posters.firstOrNull()
 
             val concerts = mutableListOf<ConcertCandidate>()
@@ -239,22 +238,47 @@ internal object ConcertSearch {
     suspend fun searchPostersOnly(query: ConcertSearchQuery): List<PosterCandidate> = withContext(Dispatchers.IO) {
         val text = query.combined()
         if (text.length < 2) return@withContext emptyList()
-        val posterQuery = buildPosterQuery(query)
         coroutineScope {
-            val webDef = async { runCatching { searchPosters(posterQuery) }.getOrDefault(emptyList()) }
+            val webDef = async { runCatching { searchPostersMulti(query, page = 0) }.getOrDefault(emptyList()) }
             val ticketQuery = query.artist.ifBlank { query.keyword.ifBlank { text } }.trim()
             val maoyanDef = async { runCatching { OnlineCatalog.searchMaoyan(ticketQuery) }.getOrDefault(emptyList()) }
             val liveLabDef = async { runCatching { searchLiveLab(query) }.getOrDefault(emptyList()) }
             val pxqDef = async { runCatching { searchPiaoxingqiu(ticketQuery) }.getOrDefault(emptyList()) }
             val hits = filterAndRankPlatformHits(query, maoyanDef.await() + liveLabDef.await() + pxqDef.await())
-            mergePosters(hits, webDef.await())
+            mergePosters(hits, webDef.await(), query.city)
         }
     }
 
+    suspend fun searchMorePosters(
+        query: ConcertSearchQuery,
+        page: Int,
+        existing: List<PosterCandidate>
+    ): List<PosterCandidate> = withContext(Dispatchers.IO) {
+        if (query.combined().length < 2) return@withContext emptyList()
+        val fetched = runCatching { searchPostersMulti(query, page = page) }.getOrDefault(emptyList())
+        val seen = existing.flatMap { listOf(it.fullUrl, it.thumbUrl) }.filter(String::isNotBlank).toHashSet()
+        fetched.filter { p ->
+            val ok = (p.fullUrl.isNotBlank() && seen.add(p.fullUrl)) ||
+                (p.thumbUrl.isNotBlank() && seen.add(p.thumbUrl))
+            ok
+        }.take(30)
+    }
+
+    /** Fast thumbnail load for grids/carousels: tries Bing CDN thumbUrl first for instant rendering. */
+    suspend fun downloadThumbnail(candidate: PosterCandidate): ByteArray? = withContext(Dispatchers.IO) {
+        val urls = listOf(candidate.thumbUrl, candidate.fullUrl).filter { allowsPosterDownload(it) }.distinct()
+        for (u in urls) {
+            val bytes = runCatching { fetchPosterJpeg(u, maxDim = 640, quality = 82) }.getOrNull()
+            if (bytes != null) return@withContext bytes
+        }
+        null
+    }
+
+    /** Full-resolution download for zoom lightbox and saving into library: tries fullUrl first, falls back to thumbUrl. */
     suspend fun downloadPoster(candidate: PosterCandidate): ByteArray? = withContext(Dispatchers.IO) {
         val urls = listOf(candidate.fullUrl, candidate.thumbUrl).filter { allowsPosterDownload(it) }.distinct()
         for (u in urls) {
-            val bytes = runCatching { fetchPosterJpeg(u) }.getOrNull()
+            val bytes = runCatching { fetchPosterJpeg(u, maxDim = 1600, quality = 90) }.getOrNull()
             if (bytes != null) return@withContext bytes
         }
         null
@@ -366,14 +390,62 @@ internal object ConcertSearch {
         return out
     }
 
-    private suspend fun searchPosters(query: String): List<PosterCandidate> {
-        val encoded = URLEncoder.encode(query, "UTF-8")
-        val url = "https://cn.bing.com/images/async?q=$encoded&first=1&count=16&mmasync=1"
-        val html = getBytes(url, max = 2 * 1024 * 1024, ua = DESKTOP_UA, referer = "https://cn.bing.com/images/search").toString(Charsets.UTF_8)
-        return parseBingImagesHtml(html)
+    private fun buildPosterQueries(q: ConcertSearchQuery): List<String> {
+        val primary = buildPosterQuery(q)
+        val out = LinkedHashSet<String>()
+        out += primary
+        val artist = q.artist.trim()
+        val kw = q.keyword.trim()
+        val city = q.city.removeSuffix("市").trim()
+        val year = q.yearHint
+        // Variant 2: City official announcement (catches city-specific posters without the word "海报")
+        if (city.isNotBlank()) {
+            val core = listOf(artist, kw, city, year).filter(String::isNotBlank).distinct().joinToString(" ")
+            out += "$core 演唱会 官宣"
+        }
+        // Variant 3: Broader tour/concert poster (ensures rich poster choices even for rare city stops)
+        val tourCore = listOf(artist, kw, year).filter(String::isNotBlank).distinct().joinToString(" ")
+        if (tourCore.length >= 2) {
+            out += "$tourCore 巡回演唱会 海报"
+        } else {
+            out += "${q.combined()} 官宣 视觉海报"
+        }
+        return out.toList().take(3)
     }
 
-    internal fun parseBingImagesHtml(html: String): List<PosterCandidate> {
+    private suspend fun searchPostersMulti(query: ConcertSearchQuery, page: Int = 0): List<PosterCandidate> = coroutineScope {
+        val queries = buildPosterQueries(query)
+        val first = 1 + page * 35
+        val activeQueries = if (page == 0) queries else queries.take(2)
+        val batches = activeQueries.map { q ->
+            async { runCatching { searchPosters(q, first = first, count = 35, cityHint = query.city) }.getOrDefault(emptyList()) }
+        }.awaitAll()
+        val seen = LinkedHashSet<String>()
+        val combined = mutableListOf<PosterCandidate>()
+        batches.forEachIndexed { bIdx, list ->
+            list.forEach { p ->
+                val key = p.fullUrl.ifBlank { p.thumbUrl }
+                if (seen.add(key)) {
+                    combined += p.copy(id = "bing-p${page}-b${bIdx}-${combined.size}")
+                }
+            }
+        }
+        combined.sortedByDescending { posterScore(it, query.city) }.take(45)
+    }
+
+    private suspend fun searchPosters(
+        query: String,
+        first: Int = 1,
+        count: Int = 35,
+        cityHint: String = ""
+    ): List<PosterCandidate> {
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val url = "https://cn.bing.com/images/async?q=$encoded&first=$first&count=$count&mmasync=1"
+        val html = getBytes(url, max = 2 * 1024 * 1024, ua = DESKTOP_UA, referer = "https://cn.bing.com/images/search").toString(Charsets.UTF_8)
+        return parseBingImagesHtml(html, cityHint = cityHint, limit = count)
+    }
+
+    internal fun parseBingImagesHtml(html: String, cityHint: String = "", limit: Int = 35): List<PosterCandidate> {
         val doc = Jsoup.parse(html, "https://cn.bing.com/")
         val seen = LinkedHashSet<String>()
         val raw = mutableListOf<PosterCandidate>()
@@ -389,7 +461,7 @@ internal object ConcertSearch {
             val w = a.selectFirst("img")?.attr("width")?.toIntOrNull() ?: 0
             val h = a.selectFirst("img")?.attr("height")?.toIntOrNull() ?: 0
             val portrait = (h > 0 && w > 0 && h >= w) || thumb.contains("HaK") || thumb.contains("HaL") || thumb.contains("HaJ") || thumb.contains("HaI")
-            val caption = obj.optString("t").trim().take(80)
+            val caption = obj.optString("t").trim().take(120)
             val host = runCatching { URI(obj.optString("purl").ifBlank { full }).host.orEmpty() }.getOrDefault("")
             raw += PosterCandidate(
                 id = "bing-${raw.size}",
@@ -399,13 +471,15 @@ internal object ConcertSearch {
                 source = host.removePrefix("www."),
                 portrait = portrait
             )
-            if (raw.size >= 16) break
+            if (raw.size >= limit) break
         }
-        return raw.sortedByDescending { posterScore(it) }.take(12)
+        return raw.sortedByDescending { posterScore(it, cityHint) }.take(limit)
     }
 
-    private fun posterScore(p: PosterCandidate): Int {
+    private fun posterScore(p: PosterCandidate, cityHint: String = ""): Int {
         var score = 0
+        val city = cityHint.removeSuffix("市").trim()
+        if (city.isNotBlank() && p.caption.contains(city)) score += 25
         if (p.portrait) score += 20
         val u = p.fullUrl.lowercase()
         if (POSTER_TRUST_HOSTS.any { u.contains(it) }) score += 15
@@ -414,7 +488,11 @@ internal object ConcertSearch {
         return score
     }
 
-    private fun mergePosters(platformHits: List<CatalogHit>, webPosters: List<PosterCandidate>): List<PosterCandidate> {
+    private fun mergePosters(
+        platformHits: List<CatalogHit>,
+        webPosters: List<PosterCandidate>,
+        cityHint: String = ""
+    ): List<PosterCandidate> {
         val seen = LinkedHashSet<String>()
         val out = mutableListOf<PosterCandidate>()
         platformHits.forEach { hit ->
@@ -430,10 +508,10 @@ internal object ConcertSearch {
                 )
             }
         }
-        webPosters.forEach { p ->
+        webPosters.sortedByDescending { posterScore(it, cityHint) }.forEach { p ->
             if (seen.add(p.fullUrl) && seen.add(p.thumbUrl)) out += p
         }
-        return out.take(14)
+        return out.take(45)
     }
 
     private fun filterAndRankPlatformHits(query: ConcertSearchQuery, hits: List<CatalogHit>): List<CatalogHit> {
@@ -785,12 +863,12 @@ $evidence"""
     private fun tokenize(s: String): List<String> =
         s.lowercase().split(Regex("""[\s,，、/·\-—【】\[\]()（）《》]+""")).filter { it.length >= 2 }.distinct()
 
-    private suspend fun fetchPosterJpeg(url: String): ByteArray? {
+    private suspend fun fetchPosterJpeg(url: String, maxDim: Int = 1600, quality: Int = 90): ByteArray? {
         val bytes = getBytes(url, max = 8 * 1024 * 1024, ua = DESKTOP_UA, referer = "https://cn.bing.com/")
-        val bmp = decode(bytes, 1600) ?: return null
+        val bmp = decode(bytes, maxDim) ?: return null
         return try {
             ByteArrayOutputStream().use { out ->
-                if (bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)) out.toByteArray() else null
+                if (bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, out)) out.toByteArray() else null
             }
         } finally {
             bmp.recycle()

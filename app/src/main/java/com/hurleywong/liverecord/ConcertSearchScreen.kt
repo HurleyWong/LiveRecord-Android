@@ -1,28 +1,37 @@
 package com.hurleywong.liverecord
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -47,15 +56,21 @@ internal fun ConcertSearchScreen(
     var city by remember(session) { mutableStateOf(session.initial.city) }
     var dateHint by remember(session) { mutableStateOf(session.initial.dateHint) }
     var loading by remember { mutableStateOf(false) }
+    var loadingMorePosters by remember { mutableStateOf(false) }
     var applying by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<ConcertSearchResult?>(null) }
-    var postersOnlyResult by remember { mutableStateOf<List<PosterCandidate>?>(null) }
+    var posters by remember { mutableStateOf<List<PosterCandidate>>(emptyList()) }
+    var posterPage by remember { mutableIntStateOf(0) }
+    var hasMorePosters by remember { mutableStateOf(true) }
+    var expandPosterGrid by remember { mutableStateOf(false) }
     var selectedPosterId by remember { mutableStateOf<String?>(null) }
+    var previewIndex by remember { mutableStateOf<Int?>(null) }
     var usePoster by remember { mutableStateOf(true) }
     var chosenDates by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var chosenFaces by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    val posterCache = remember { mutableStateMapOf<String, ByteArray>() }
+    val thumbCache = remember { mutableStateMapOf<String, ByteArray>() }
+    val fullCache = remember { mutableStateMapOf<String, ByteArray>() }
 
     fun currentQuery() = ConcertSearchQuery(
         keyword = keyword.trim(),
@@ -73,11 +88,14 @@ internal fun ConcertSearchScreen(
         keyboard?.hide()
         loading = true
         error = ""
+        previewIndex = null
         scope.launch {
             try {
                 if (session.posterOnly) {
                     val found = ConcertSearch.searchPostersOnly(q)
-                    postersOnlyResult = found
+                    posters = found
+                    posterPage = 0
+                    hasMorePosters = found.isNotEmpty()
                     selectedPosterId = found.firstOrNull()?.id
                     if (found.isEmpty()) error = "未找到相关海报，建议简化为「歌手 + 城市 + 年份」重试。"
                 } else {
@@ -87,6 +105,9 @@ internal fun ConcertSearchScreen(
                     } else null
                     val res = ConcertSearch.search(q, cfg, key)
                     result = res
+                    posters = res.posters
+                    posterPage = 0
+                    hasMorePosters = res.posters.isNotEmpty()
                     selectedPosterId = res.posters.firstOrNull()?.id
                     usePoster = res.posters.isNotEmpty()
                     chosenDates = emptyMap()
@@ -98,6 +119,34 @@ internal fun ConcertSearchScreen(
                 error = "联网搜索失败，请检查网络后重试。"
             } finally {
                 loading = false
+            }
+        }
+    }
+
+    fun loadMorePosters() {
+        if (loadingMorePosters || loading || !hasMorePosters) return
+        val q = currentQuery()
+        if (q.isBlank) return
+        loadingMorePosters = true
+        scope.launch {
+            try {
+                val nextPage = posterPage + 1
+                val added = ConcertSearch.searchMorePosters(q, nextPage, posters)
+                if (added.isEmpty()) {
+                    hasMorePosters = false
+                    vm.notifyUser("没有更多相关海报了")
+                } else {
+                    posters = posters + added
+                    posterPage = nextPage
+                    if (nextPage >= 3) hasMorePosters = false
+                    vm.notifyUser("已加载 ${added.size} 张新海报")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                vm.notifyUser("加载更多海报失败，请重试")
+            } finally {
+                loadingMorePosters = false
             }
         }
     }
@@ -117,10 +166,11 @@ internal fun ConcertSearchScreen(
                     candidate.data.copy(dateText = chosenDate)
                 } else candidate.data
                 val posterBytes = if (usePoster) {
-                    val chosenPoster = result?.posters?.firstOrNull { it.id == selectedPosterId }
+                    val chosenPoster = posters.firstOrNull { it.id == selectedPosterId }
                     when {
-                        chosenPoster != null -> posterCache[chosenPoster.id]
-                            ?: ConcertSearch.downloadPoster(chosenPoster)?.also { posterCache[chosenPoster.id] = it }
+                        chosenPoster != null -> fullCache[chosenPoster.id]
+                            ?: ConcertSearch.downloadPoster(chosenPoster)?.also { fullCache[chosenPoster.id] = it }
+                            ?: thumbCache[chosenPoster.id]
                         candidate.posterUrl.isNotBlank() || candidate.thumbUrl.isNotBlank() ->
                             ConcertSearch.downloadPosterUrl(candidate.posterUrl, candidate.thumbUrl)
                         else -> null
@@ -141,10 +191,12 @@ internal fun ConcertSearchScreen(
     fun applyPosterOnly(poster: PosterCandidate) {
         if (applying) return
         applying = true
+        previewIndex = null
         scope.launch {
             try {
-                val bytes = posterCache[poster.id]
-                    ?: ConcertSearch.downloadPoster(poster)?.also { posterCache[poster.id] = it }
+                val bytes = fullCache[poster.id]
+                    ?: ConcertSearch.downloadPoster(poster)?.also { fullCache[poster.id] = it }
+                    ?: thumbCache[poster.id]
                 if (bytes != null) {
                     vm.applySearchedPoster(bytes)
                     close()
@@ -235,7 +287,7 @@ internal fun ConcertSearchScreen(
                     }
                     if (error.isNotBlank()) Text(error, color = colors.error, fontSize = 13.sp)
                     Muted(
-                        "同时检索猫眼/纷玩岛/票星球目录、全网历史演出资讯与官方海报，不限购票渠道、已结束的老演出也能查到。",
+                        "同时检索猫眼/纷玩岛/票星球目录、全网历史演出资讯与官方海报。点击任意海报可放大预览核对城市和日期。",
                         lines = 3
                     )
                 }
@@ -249,31 +301,37 @@ internal fun ConcertSearchScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Text("正在下载所选海报并补全表单…")
+                        Text("正在下载高清海报并补全表单…")
                     }
                 }
             }
 
             if (session.posterOnly) {
-                val posters = postersOnlyResult
-                if (posters != null && posters.isNotEmpty()) {
-                    Block("点选一张海报（共 ${posters.size} 张）") {
+                if (posters.isNotEmpty()) {
+                    Block("共 ${posters.size} 张候选海报 · 点击放大核对城市") {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            posters.chunked(3).forEach { row ->
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    row.forEach { poster ->
-                                        PosterTile(
-                                            poster = poster,
-                                            selected = selectedPosterId == poster.id,
-                                            cache = posterCache,
-                                            modifier = Modifier.weight(1f).aspectRatio(.73f),
-                                            onClick = {
-                                                selectedPosterId = poster.id
-                                                applyPosterOnly(poster)
-                                            }
-                                        )
+                            PosterGrid(
+                                posters = posters,
+                                selectedPosterId = selectedPosterId,
+                                thumbCache = thumbCache,
+                                onPreview = { idx -> previewIndex = idx },
+                                onSelect = { p -> selectedPosterId = p.id }
+                            )
+                            if (hasMorePosters) {
+                                OutlinedButton(
+                                    onClick = ::loadMorePosters,
+                                    enabled = !loadingMorePosters && !applying,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    if (loadingMorePosters) {
+                                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("正在加载更多海报…")
+                                    } else {
+                                        Icon(Icons.Rounded.AddPhotoAlternate, null, Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("加载更多海报")
                                     }
-                                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
                         }
@@ -285,8 +343,8 @@ internal fun ConcertSearchScreen(
                     if (res.note.isNotBlank()) {
                         Muted(res.note, Modifier.padding(horizontal = 6.dp), lines = 3)
                     }
-                    if (res.posters.isNotEmpty()) {
-                        Block("选择演出海报（${res.posters.size} 张可选）") {
+                    if (posters.isNotEmpty()) {
+                        Block("选择演出海报（共 ${posters.size} 张 · 点击放大核对城市）") {
                             Column(
                                 Modifier.padding(vertical = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -295,22 +353,80 @@ internal fun ConcertSearchScreen(
                                     Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("填入表单时同时使用选中海报", Modifier.weight(1f), fontSize = 14.sp)
+                                    Text("填入表单时使用选中海报", Modifier.weight(1f), fontSize = 14.sp)
                                     Switch(usePoster, { usePoster = it })
                                 }
                                 if (usePoster) {
-                                    LazyRow(
-                                        contentPadding = PaddingValues(horizontal = 14.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    Row(
+                                        Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        items(res.posters, key = { it.id }) { poster ->
-                                            PosterTile(
-                                                poster = poster,
-                                                selected = selectedPosterId == poster.id,
-                                                cache = posterCache,
-                                                modifier = Modifier.width(96.dp).height(130.dp),
-                                                onClick = { selectedPosterId = poster.id }
+                                        Muted("点图可双指缩放查看大图", lines = 1)
+                                        TextButton({ expandPosterGrid = !expandPosterGrid }) {
+                                            Text(if (expandPosterGrid) "收起为横滑" else "展开全部 (${posters.size})")
+                                        }
+                                    }
+                                    if (expandPosterGrid) {
+                                        Column(
+                                            Modifier.padding(horizontal = 12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            PosterGrid(
+                                                posters = posters,
+                                                selectedPosterId = selectedPosterId,
+                                                thumbCache = thumbCache,
+                                                onPreview = { idx -> previewIndex = idx },
+                                                onSelect = { p -> selectedPosterId = p.id }
                                             )
+                                            if (hasMorePosters) {
+                                                OutlinedButton(
+                                                    onClick = ::loadMorePosters,
+                                                    enabled = !loadingMorePosters && !applying,
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) {
+                                                    Text(if (loadingMorePosters) "正在加载更多海报…" else "加载更多海报")
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        LazyRow(
+                                            contentPadding = PaddingValues(horizontal = 14.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            itemsIndexed(posters, key = { _, p -> p.id }) { idx, poster ->
+                                                PosterTile(
+                                                    poster = poster,
+                                                    selected = selectedPosterId == poster.id,
+                                                    thumbCache = thumbCache,
+                                                    modifier = Modifier.width(102.dp).height(138.dp),
+                                                    onPreview = { previewIndex = idx },
+                                                    onQuickSelect = { selectedPosterId = poster.id }
+                                                )
+                                            }
+                                            if (hasMorePosters) {
+                                                item("load-more") {
+                                                    Box(
+                                                        Modifier.width(96.dp).height(138.dp)
+                                                            .clip(RoundedCornerShape(10.dp))
+                                                            .background(colors.surfaceVariant)
+                                                            .clickable(enabled = !loadingMorePosters) { loadMorePosters() },
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        if (loadingMorePosters) {
+                                                            CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                                                        } else {
+                                                            Column(
+                                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                            ) {
+                                                                Icon(Icons.Rounded.AddPhotoAlternate, null, tint = colors.primary)
+                                                                Text("加载更多", fontSize = 12.sp, color = colors.primary)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -411,36 +527,89 @@ internal fun ConcertSearchScreen(
             }
         }
     }
+
+    val activePreview = previewIndex
+    if (activePreview != null && activePreview in posters.indices) {
+        PosterLightboxDialog(
+            posters = posters,
+            index = activePreview,
+            selectedPosterId = selectedPosterId,
+            thumbCache = thumbCache,
+            fullCache = fullCache,
+            onNavigate = { nextIdx -> previewIndex = nextIdx },
+            onUse = { poster ->
+                selectedPosterId = poster.id
+                usePoster = true
+                if (session.posterOnly) applyPosterOnly(poster)
+                else {
+                    previewIndex = null
+                    vm.notifyUser("已选中该海报，请点下方演出卡片「填入表单」")
+                }
+            },
+            onDismiss = { previewIndex = null }
+        )
+    }
+}
+
+@Composable
+private fun PosterGrid(
+    posters: List<PosterCandidate>,
+    selectedPosterId: String?,
+    thumbCache: MutableMap<String, ByteArray>,
+    onPreview: (Int) -> Unit,
+    onSelect: (PosterCandidate) -> Unit
+) {
+    posters.chunked(3).forEachIndexed { rowIdx, row ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEachIndexed { colIdx, poster ->
+                val idx = rowIdx * 3 + colIdx
+                PosterTile(
+                    poster = poster,
+                    selected = selectedPosterId == poster.id,
+                    thumbCache = thumbCache,
+                    modifier = Modifier.weight(1f).aspectRatio(.73f),
+                    onPreview = { onPreview(idx) },
+                    onQuickSelect = { onSelect(poster) }
+                )
+            }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
 }
 
 @Composable
 private fun PosterTile(
     poster: PosterCandidate,
     selected: Boolean,
-    cache: MutableMap<String, ByteArray>,
+    thumbCache: MutableMap<String, ByteArray>,
     modifier: Modifier,
-    onClick: () -> Unit
+    onPreview: () -> Unit,
+    onQuickSelect: () -> Unit
 ) {
+    var failed by remember(poster.id) { mutableStateOf(false) }
     val bmp by produceState<ImageBitmap?>(null, poster.id) {
-        value = withContext(Dispatchers.IO) {
-            val cached = cache[poster.id]
-            val bytes = cached ?: ConcertSearch.downloadPoster(poster)?.also { cache[poster.id] = it }
+        failed = false
+        val loaded = withContext(Dispatchers.IO) {
+            val bytes = thumbCache[poster.id]
+                ?: ConcertSearch.downloadThumbnail(poster)?.also { thumbCache[poster.id] = it }
             bytes?.let { runCatching { decode(it, 480)?.asImageBitmap() }.getOrNull() }
         }
+        value = loaded
+        if (loaded == null) failed = true
     }
     Box(
         modifier
             .clip(RoundedCornerShape(10.dp))
             .background(colors.surfaceVariant)
             .then(if (selected) Modifier.border(2.5.dp, colors.primary, RoundedCornerShape(10.dp)) else Modifier)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onPreview),
         contentAlignment = Alignment.Center
     ) {
         val art = bmp
-        if (art != null) {
-            Image(art, poster.caption.ifBlank { "海报" }, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        } else {
-            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        when {
+            art != null -> Image(art, poster.caption.ifBlank { "海报" }, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            failed -> Icon(Icons.Rounded.BrokenImage, "加载失败", tint = colors.outline)
+            else -> CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
         }
         if (poster.source.isNotBlank()) {
             Text(
@@ -454,14 +623,196 @@ private fun PosterTile(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        if (selected) {
+        Box(
+            Modifier.align(Alignment.TopEnd).padding(4.dp)
+                .size(24.dp)
+                .clip(CircleShape)
+                .background(if (selected) Color.White else Color.Black.copy(.42f))
+                .clickable(onClick = onQuickSelect),
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
-                Icons.Rounded.CheckCircle,
-                "已选中海报",
-                Modifier.align(Alignment.TopEnd).padding(5.dp).size(20.dp)
-                    .background(Color.White, CircleShape),
-                tint = colors.primary
+                if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                if (selected) "已选中海报" else "选中此海报",
+                Modifier.size(20.dp),
+                tint = if (selected) colors.primary else Color.White.copy(.9f)
             )
+        }
+    }
+}
+
+@Composable
+private fun PosterLightboxDialog(
+    posters: List<PosterCandidate>,
+    index: Int,
+    selectedPosterId: String?,
+    thumbCache: MutableMap<String, ByteArray>,
+    fullCache: MutableMap<String, ByteArray>,
+    onNavigate: (Int) -> Unit,
+    onUse: (PosterCandidate) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val poster = posters[index]
+    var scale by remember(poster.id) { mutableFloatStateOf(1f) }
+    var offset by remember(poster.id) { mutableStateOf(Offset.Zero) }
+    var loadingHd by remember(poster.id) { mutableStateOf(fullCache[poster.id] == null) }
+    val image by produceState<ImageBitmap?>(null, poster.id) {
+        // Show already-cached thumbnail immediately while loading full high-resolution poster.
+        val cachedFull = fullCache[poster.id]
+        if (cachedFull != null) {
+            value = withContext(Dispatchers.IO) { runCatching { decode(cachedFull, 1600)?.asImageBitmap() }.getOrNull() }
+            loadingHd = false
+            return@produceState
+        }
+        val cachedThumb = thumbCache[poster.id]
+        if (cachedThumb != null) {
+            value = withContext(Dispatchers.IO) { runCatching { decode(cachedThumb, 640)?.asImageBitmap() }.getOrNull() }
+        }
+        loadingHd = true
+        val fullBytes = withContext(Dispatchers.IO) {
+            ConcertSearch.downloadPoster(poster)?.also { fullCache[poster.id] = it }
+        }
+        if (fullBytes != null) {
+            val fullBmp = withContext(Dispatchers.IO) { runCatching { decode(fullBytes, 1600)?.asImageBitmap() }.getOrNull() }
+            if (fullBmp != null) value = fullBmp
+        }
+        loadingHd = false
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(Modifier.fillMaxSize().background(Color.Black).windowInsetsPadding(WindowInsets.safeDrawing)) {
+            Box(
+                Modifier.fillMaxSize()
+                    .pointerInput(poster.id) {
+                        detectTransformGestures { _, pan, zoom, _ ->
+                            val nextScale = (scale * zoom).coerceIn(1f, 4f)
+                            scale = nextScale
+                            offset = if (nextScale > 1.02f) offset + pan else Offset.Zero
+                        }
+                    }
+                    .pointerInput(poster.id) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (scale > 1.2f) {
+                                    scale = 1f
+                                    offset = Offset.Zero
+                                } else {
+                                    scale = 2.5f
+                                }
+                            }
+                        )
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                val bmp = image
+                if (bmp != null) {
+                    Image(
+                        bmp,
+                        poster.caption.ifBlank { "海报预览" },
+                        Modifier.fillMaxSize()
+                            .padding(top = 56.dp, bottom = 148.dp)
+                            .graphicsLayer(
+                                scaleX = scale,
+                                scaleY = scale,
+                                translationX = offset.x,
+                                translationY = offset.y
+                            ),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    CircularProgressIndicator(color = Color.White)
+                }
+            }
+
+            // Top overlay bar
+            Row(
+                Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                    .background(Color.Black.copy(.65f))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Rounded.Close, "关闭预览", tint = Color.White)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "海报预览  ${index + 1} / ${posters.size}",
+                        color = Color.White,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        if (loadingHd) "正在加载高清原图…（支持双指缩放）" else "双击或双指缩放可查看城市与场次小字",
+                        color = Color.White.copy(.75f),
+                        fontSize = 12.sp
+                    )
+                }
+                if (scale > 1.05f) {
+                    TextButton({ scale = 1f; offset = Offset.Zero }) {
+                        Text("还原", color = Color.White)
+                    }
+                }
+            }
+
+            // Bottom caption & action controls
+            Column(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Color.Black.copy(.78f))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (poster.caption.isNotBlank()) {
+                    Text(
+                        poster.caption,
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (poster.source.isNotBlank()) {
+                    Text(
+                        "来源：${poster.source}",
+                        color = Color.White.copy(.65f),
+                        fontSize = 12.sp
+                    )
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { if (index > 0) onNavigate(index - 1) },
+                        enabled = index > 0,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) {
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "上一张", Modifier.size(20.dp))
+                        Text("上一张")
+                    }
+                    Button(
+                        onClick = { onUse(poster) },
+                        modifier = Modifier.weight(1f),
+                        shape = bubble
+                    ) {
+                        Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(if (selectedPosterId == poster.id) "已选中 · 使用此海报" else "使用这张海报")
+                    }
+                    OutlinedButton(
+                        onClick = { if (index < posters.lastIndex) onNavigate(index + 1) },
+                        enabled = index < posters.lastIndex,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) {
+                        Text("下一张")
+                        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "下一张", Modifier.size(20.dp))
+                    }
+                }
+            }
         }
     }
 }

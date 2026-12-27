@@ -123,4 +123,18 @@ class ConcertSearchTest {
         assertFalse(ConcertSearch.allowsPosterDownload("https://127.0.0.1/a.jpg"))
         assertFalse(ConcertSearch.allowsPosterDownload("https://user@example.com/a.jpg"))
     }
+
+    @Test fun cityHintRanksMatchingCityPosterFirst() {
+        val html = """
+          <a class="iusc" m='{"t":"陈奕迅北京演唱会官宣海报","purl":"https://www.dahepiao.com/1","murl":"https://img.alicdn.com/bj.jpg","turl":"https://ts1.mm.bing.net/th?id=OIP.bjHaI5"}'>
+            <img width="200" height="280">
+          </a>
+          <a class="iusc" m='{"t":"陈奕迅杭州演唱会官宣海报","purl":"https://www.dahepiao.com/2","murl":"https://img.alicdn.com/hz.jpg","turl":"https://ts2.mm.bing.net/th?id=OIP.hzHaI5"}'>
+            <img width="200" height="280">
+          </a>
+        """
+        val posters = ConcertSearch.parseBingImagesHtml(html, cityHint = "杭州")
+        assertEquals(2, posters.size)
+        assertEquals("https://img.alicdn.com/hz.jpg", posters.first().fullUrl)
+    }
 }

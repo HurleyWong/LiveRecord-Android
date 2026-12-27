@@ -2,12 +2,17 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.13 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.13) · Android 8.0 及以上 · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
+[下载 v0.0.14 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.14) · Android 8.0 及以上 · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
+
+## 0.0.14 更新
+
+- 大幅扩充在线海报数量：多组关键词并行检索并优先排序目标城市与竖版海报，首屏最多返回 45 张候选海报，并支持「展开全部」与「加载更多海报」继续翻页，同时改用高速缩略图加载，告别列表转圈。
+- 新增海报全屏大图预览：点击任意候选海报即可进入全屏大图模式（自动加载高清原图、支持双击与双指缩放平移、底部显示来源标题与上一张/下一张切换），方便看清海报上的城市、场馆和日期小字后再点「使用这张海报」。
 
 ## 0.0.13 更新
 
