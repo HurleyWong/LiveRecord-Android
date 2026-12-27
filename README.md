@@ -2,12 +2,20 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.16 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.16) · Android 8.0 及以上 · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
+[下载 v0.0.17 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.17) · Android 8.0 及以上 · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
+
+## 0.0.17 更新
+
+- 全面重构「演出纪念票」与「专辑典藏卡」分享图样式：
+  - 自动从演出海报或专辑封面提取主色调，生成深邃氛围光影暗色背景、植物枝叶剪影、双层 3D 叠卡层次与柔和渐变丝绸质感票面。
+  - 采用锯齿撕裂虚线、两侧半圆缺口、底部波浪花边副券、多彩渐变月桂叶徽饰、专属 6 位纪念编号，以及带弧形环绕文字的镭射虹彩圆形印章（仍严格隐藏座位、价格与备注等隐私信息）。
+  - 专辑分享图新增黑胶唱片从方形封套右侧探出的视觉设计，并展示艺术家、发行日期、曲目数、星级评分与精选曲目预览。
+  - 点击「分享图片」后新增高清全屏纪念票预览页，支持一键「保存到相册」（`Pictures/LiveRecord`）或调用系统分享面板发送。
 
 ## 0.0.16 更新
 

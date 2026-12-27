@@ -25,6 +25,7 @@ class Journal(app: Application) : AndroidViewModel(app) {
     var maoyanSyncOpen by mutableStateOf(false)
     internal var concertSearch by mutableStateOf<ConcertSearchSession?>(null)
     internal var batchImport by mutableStateOf<BatchImportState?>(null)
+    internal var sharePreview by mutableStateOf<ShareCardPreview?>(null)
     private var batchJob: Job? = null
 
     fun openConcertSearch(posterOnly: Boolean = false) {
@@ -655,8 +656,26 @@ class Journal(app: Application) : AndroidViewModel(app) {
     }
     fun share(e: Entry) = runJob {
         val app = getApplication<Application>()
-        val intent = withContext(Dispatchers.IO) { makeCard(app, e, db.image(e)) }
-        app.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        val file = withContext(Dispatchers.IO) {
+            val bmp = renderCardBitmap(app, e, db.image(e))
+            saveCardFile(app, bmp)
+        }
+        sharePreview = ShareCardPreview(e, file)
+    }
+    fun sendSharePreview() {
+        val preview = sharePreview ?: return
+        val app = getApplication<Application>()
+        if (!preview.file.exists()) {
+            sharePreview = null
+            notifyUser("分享图已失效，请重新生成")
+            return
+        }
+        app.startActivity(cardShareIntent(app, preview.file).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    fun saveSharePreviewToGallery() = runJob {
+        val preview = sharePreview ?: return@runJob
+        val ok = withContext(Dispatchers.IO) { saveCardToGallery(getApplication(), preview.file, preview.entry) }
+        notifyUser(if (ok) "已保存到相册 · Pictures/LiveRecord" else "当前系统请点「分享图片」保存")
     }
     override fun onCleared() {
         batchJob?.cancel()

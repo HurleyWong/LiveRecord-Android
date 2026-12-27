@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
         if (intent.action != Intent.ACTION_SEND && intent.action != Intent.ACTION_SEND_MULTIPLE) return
         val busyNow = vm.draft != null || vm.importOpen || vm.dateChoice != null ||
             vm.updates.screen != null || vm.maoyanSyncOpen || vm.concertSearch != null ||
-            vm.batchImport != null || vm.visionDialogOpen || (vm.busy && !initial)
+            vm.batchImport != null || vm.visionDialogOpen || vm.sharePreview != null || (vm.busy && !initial)
         if (busyNow) {
             vm.notifyUser("请先完成当前操作，再分享演出截图")
             return
@@ -174,7 +174,8 @@ class MainActivity : ComponentActivity() {
             Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         }
     }
-    if (vm.visionDialogOpen) VisionDialog(vm) { vm.visionDialogOpen = false }
+    if (vm.sharePreview != null) ShareCardDialog(vm, vm.sharePreview!!) { vm.sharePreview = null }
+    else if (vm.visionDialogOpen) VisionDialog(vm) { vm.visionDialogOpen = false }
     else if (vm.updates.screen != null) UpdateDialog(vm.updates)
     else if (vm.clipboardEnabled && !vm.busy && !menu && !discard && vm.draft == null &&
         !vm.importOpen && vm.dateChoice == null && !vm.maoyanSyncOpen && vm.concertSearch == null && vm.batchImport == null

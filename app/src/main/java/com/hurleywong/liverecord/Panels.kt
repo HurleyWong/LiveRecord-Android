@@ -23,12 +23,16 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.*
+import java.io.File
 import java.time.LocalDate
 import kotlin.math.roundToInt
+
+internal data class ShareCardPreview(val entry: Entry, val file: File)
 
 @Composable private fun Page(modifier: Modifier = Modifier, bottom: Int = 28, content: @Composable ColumnScope.() -> Unit) {
     Column(
@@ -244,6 +248,100 @@ import kotlin.math.roundToInt
         }
     }
     if (delete) Confirm("删除这条记录？", e.title, "删除", { delete = false }) { delete = false; vm.delete(e) }
+}
+
+@Composable internal fun ShareCardDialog(vm: Journal, preview: ShareCardPreview, dismiss: () -> Unit) {
+    val image by produceState<ImageBitmap?>(null, preview.file.path) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                android.graphics.BitmapFactory.decodeFile(preview.file.path)?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    Dialog(
+        onDismissRequest = dismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            Modifier.fillMaxSize()
+                .background(Color(0xFF0E1019))
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = dismiss) {
+                    Icon(Icons.Rounded.Close, "关闭预览", tint = Color.White)
+                }
+                Text(
+                    if (preview.entry.album) "专辑典藏卡" else "演出纪念票",
+                    Modifier.weight(1f),
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.3).sp
+                )
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    IconButton(onClick = vm::saveSharePreviewToGallery, enabled = !vm.busy) {
+                        Icon(Icons.Outlined.CloudDownload, "保存到相册", tint = Color.White)
+                    }
+                }
+                IconButton(onClick = vm::sendSharePreview, enabled = !vm.busy) {
+                    Icon(Icons.Outlined.Share, "分享图片", tint = Color.White)
+                }
+            }
+            Box(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val bmp = image
+                if (bmp != null) {
+                    Image(
+                        bmp,
+                        if (preview.entry.album) "专辑分享图预览" else "演出纪念票预览",
+                        Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    CircularProgressIndicator(color = Color.White)
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    OutlinedButton(
+                        onClick = vm::saveSharePreviewToGallery,
+                        enabled = !vm.busy,
+                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        shape = pillShape,
+                        border = BorderStroke(1.dp, Color.White.copy(.28f)),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) {
+                        Icon(Icons.Outlined.CloudDownload, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text("保存到相册", fontWeight = FontWeight.Medium)
+                    }
+                }
+                Button(
+                    onClick = vm::sendSharePreview,
+                    enabled = !vm.busy,
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    shape = pillShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color(0xFF0D0D0D)
+                    )
+                ) {
+                    Icon(Icons.Outlined.Share, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(7.dp))
+                    Text("分享图片", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
 }
 
 @Composable fun Statistics(vm: Journal, back: (() -> Unit)?) {
