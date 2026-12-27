@@ -99,7 +99,7 @@ fun makeCard(ctx: Context, e: Entry, bytes: ByteArray?): Intent {
         val n = paint.breakText(t,true,820f,null)
         canvas.drawText(t.take(n) + if (n < t.length) "…" else "",116f,y,paint)
     }
-    line(if (e.album) "LiveRecord   /   ALBUM" else "LiveRecord",160f,38f,accent,true)
+    line("LiveRecord",160f,38f,accent,true)
     val art = bytes?.let { decode(it,1600) } ?: BitmapFactory.decodeResource(ctx.resources,R.drawable.app_icon)
     val scale = minOf(844f/art.width,600f/art.height)
     val w = art.width*scale/2

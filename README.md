@@ -2,17 +2,17 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.10 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.10) · Android 8.0 及以上 · 本地 SQLite · 截图识别可离线使用，导入链接和匹配在线曲库需要联网
+[下载 v0.0.11 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.11) · Android 8.0 及以上 · 本地 SQLite · 截图识别可离线使用，导入链接和匹配在线曲库需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
 
-## 0.0.10 更新
+## 0.0.11 更新
 
-- 「设置」新增「检查更新」，可查看 GitHub 上的最新正式版、更新说明和 APK 大小。
-- 支持私有仓库只读授权。下载后先校验文件、版本和签名，再选择保存位置。
+- 专辑详情页的「分享图片」下方不再显示「不包含座位、费用和备注」。演出票的提示保持不变。
+- 专辑分享图左上角只显示「LiveRecord」，去掉了「/ ALBUM」后缀。
 
 可直接覆盖安装，原有记录和视图偏好会保留。[查看历史版本](https://github.com/HurleyWong/LiveRecord-Android/releases)
 

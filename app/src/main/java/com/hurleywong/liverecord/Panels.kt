@@ -129,7 +129,7 @@ import kotlin.math.roundToInt
                 }
                 Block {
                     Cell("分享图片",Icons.Outlined.Share,action={vm.share(e)})
-                    Muted("不包含座位、费用和备注",Modifier.padding(start=51.dp,end=12.dp,bottom=10.dp),2)
+                    if(!e.album) Muted("不包含座位、费用和备注",Modifier.padding(start=51.dp,end=12.dp,bottom=10.dp),2)
                 }
             }
         }
