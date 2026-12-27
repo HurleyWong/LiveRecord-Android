@@ -2,6 +2,6 @@
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowBackground">#FFFFFF</item>
-        <item name="android:colorAccent">#168ACD</item>
+        <item name="android:colorAccent">#0D0D0D</item>
     </style>
 </resources>

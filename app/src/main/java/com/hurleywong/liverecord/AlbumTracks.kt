@@ -112,9 +112,9 @@ private fun openPlayer(ctx:Context,intent:Intent):Boolean {
                 song=Song(title.take(512),entry.artist.trim().take(512),entry.title.trim().take(512))
             }.heightIn(min=50.dp).padding(horizontal=18.dp,vertical=9.dp),
                 verticalAlignment=Alignment.CenterVertically) {
-                Text((i+1).toString(),Modifier.width(36.dp),color=colors.primary)
-                Text(title,Modifier.weight(1f))
-                Icon(Icons.Rounded.PlayCircle,null,Modifier.padding(start=10.dp).size(24.dp),tint=colors.primary)
+                Text((i+1).toString(),Modifier.width(34.dp),color=colors.onSurfaceVariant,style=tnumStyle)
+                Text(title,Modifier.weight(1f),color=colors.onSurface)
+                Icon(Icons.Rounded.PlayCircle,null,Modifier.padding(start=10.dp).size(22.dp),tint=accentBlue)
             }
             if(i<tracks.lastIndex) Line(54)
         }
@@ -161,7 +161,7 @@ private fun openPlayer(ctx:Context,intent:Intent):Boolean {
         pending=null
     }
     val list=options ?: return
-    AlertDialog(onDismissRequest=dismiss,shape=bubble,containerColor=colors.surfaceContainerHigh,
+    AlertDialog(onDismissRequest=dismiss,shape=dialogShape,tonalElevation=0.dp,containerColor=colors.surfaceContainerHigh,
         title={Title(song.title)},text={
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if(song.artist.isNotBlank()) Muted(song.artist)
@@ -174,7 +174,7 @@ private fun openPlayer(ctx:Context,intent:Intent):Boolean {
                 } else {
                     failed?.let { player ->
                         Text(message,Modifier.padding(top=10.dp),color=colors.error)
-                        TextButton({if(openPlayer(ctx,player.intent)) dismiss()}) { Text("在"+player.label+"中搜索") }
+                        TextButton({if(openPlayer(ctx,player.intent)) dismiss()},shape=pillShape) { Text("在"+player.label+"中搜索",color=accentBlue) }
                     }
                     list.forEach { player ->
                         Cell(player.label,when(player.mode) {
@@ -185,6 +185,6 @@ private fun openPlayer(ctx:Context,intent:Intent):Boolean {
                     }
                 }
             }
-        },confirmButton={TextButton({copySong(ctx,song);dismiss()}){Text("复制歌名和艺人")}},
-        dismissButton={TextButton(dismiss){Text("取消")}})
+        },confirmButton={Button({copySong(ctx,song);dismiss()},shape=pillShape){Text("复制歌名和艺人")}},
+        dismissButton={OutlinedButton(dismiss,shape=pillShape,border=BorderStroke(1.dp,colors.outlineVariant)){Text("取消",color=colors.onSurface)}})
 }

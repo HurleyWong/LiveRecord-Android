@@ -37,7 +37,8 @@ internal fun VisionDialog(vm: Journal, close: () -> Unit) {
 
     AlertDialog(
         onDismissRequest = { if (!testing) close() },
-        shape = bubble,
+        shape = dialogShape,
+        tonalElevation = 0.dp,
         containerColor = colors.surfaceContainerHigh,
         properties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOn),
         icon = { Glyph(Icons.Rounded.AutoAwesome, tones[1], 44.dp) },
@@ -55,8 +56,8 @@ internal fun VisionDialog(vm: Journal, close: () -> Unit) {
                     Text("启用 AI 视觉识别", Modifier.weight(1f))
                     Switch(enabled, { enabled = it; testResult = null })
                 }
-                HorizontalDivider()
-                Text("快速预设", color = colors.primary)
+                HorizontalDivider(thickness = 0.8.dp, color = colors.outlineVariant)
+                Muted("快速预设")
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -75,6 +76,7 @@ internal fun VisionDialog(vm: Journal, close: () -> Unit) {
                     }
                 }
                 Muted(provider.hint, lines = 3)
+                val fieldColors = openUIFieldColors()
                 OutlinedTextField(
                     value = endpoint,
                     onValueChange = { endpoint = it.trim().take(512); testResult = null },
@@ -82,7 +84,8 @@ internal fun VisionDialog(vm: Journal, close: () -> Unit) {
                     label = { Text("接口地址（HTTPS）") },
                     singleLine = true,
                     isError = endpoint.isNotBlank() && !endpointValid,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = inputShape,
+                    colors = fieldColors
                 )
                 OutlinedTextField(
                     value = model,
@@ -90,7 +93,8 @@ internal fun VisionDialog(vm: Journal, close: () -> Unit) {
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("模型名称 / 接入点 ID") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp)
+                    shape = inputShape,
+                    colors = fieldColors
                 )
                 OutlinedTextField(
                     value = apiKey,
@@ -100,7 +104,8 @@ internal fun VisionDialog(vm: Journal, close: () -> Unit) {
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    shape = RoundedCornerShape(14.dp)
+                    shape = inputShape,
+                    colors = fieldColors
                 )
                 Row(
                     Modifier.fillMaxWidth(),
@@ -129,9 +134,11 @@ internal fun VisionDialog(vm: Journal, close: () -> Unit) {
                                 }
                             }
                         },
-                        enabled = !testing && endpointValid && model.isNotBlank() && hasAnyKey
+                        enabled = !testing && endpointValid && model.isNotBlank() && hasAnyKey,
+                        shape = pillShape,
+                        border = BorderStroke(1.dp, colors.outlineVariant)
                     ) {
-                        Text(if (testing) "测试中…" else "测试连接")
+                        Text(if (testing) "测试中…" else "测试连接", color = colors.onSurface)
                     }
                     if (current.hasKey) {
                         TextButton(
@@ -141,12 +148,13 @@ internal fun VisionDialog(vm: Journal, close: () -> Unit) {
                                 enabled = false
                                 testResult = null
                             },
-                            enabled = !testing
+                            enabled = !testing,
+                            shape = pillShape
                         ) { Text("移除密钥", color = colors.error) }
                     }
                 }
                 testResult?.let { (ok, msg) ->
-                    Text(msg, color = if (ok) colors.primary else colors.error)
+                    Text(msg, color = if (ok) statusGreen else colors.error)
                 }
             }
         },
@@ -157,11 +165,17 @@ internal fun VisionDialog(vm: Journal, close: () -> Unit) {
                     vm.saveVisionConfig(finalEnabled, provider, endpoint, model, apiKey.ifBlank { null })
                     close()
                 },
-                enabled = !testing && canSave
+                enabled = !testing && canSave,
+                shape = pillShape
             ) { Text("保存") }
         },
         dismissButton = {
-            TextButton(onClick = close, enabled = !testing) { Text("取消") }
+            OutlinedButton(
+                onClick = close,
+                enabled = !testing,
+                shape = pillShape,
+                border = BorderStroke(1.dp, colors.outlineVariant)
+            ) { Text("取消", color = colors.onSurface) }
         }
     )
 }

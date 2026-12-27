@@ -189,43 +189,63 @@ class MainActivity : ComponentActivity() {
     val icons = listOf(Icons.Outlined.ConfirmationNumber, Icons.Outlined.Album, Icons.Outlined.Settings)
     val active = listOf(Icons.Rounded.ConfirmationNumber, Icons.Rounded.Album, Icons.Rounded.Settings)
     val glow = if (vm.tab == 2) colors.background else colors.surface
+    val capsuleShadow = if (night) Color.Black.copy(.42f) else Color.Black.copy(.10f)
     Box(
-        modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, glow.copy(.94f)))),
+        modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, glow.copy(.96f)))),
         contentAlignment = Alignment.Center
     ) {
         Row(
-            Modifier.widthIn(max = 440.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 13.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Modifier.widthIn(max = 428.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             BoxWithConstraints(
-                Modifier.weight(1f).height(66.dp).shadow(5.dp, CircleShape)
-                    .background(colors.surface.copy(.975f), CircleShape)
-                    .border(.6.dp, colors.outlineVariant.copy(.7f), CircleShape).padding(5.dp)
+                Modifier.weight(1f).height(60.dp)
+                    .shadow(6.dp, CircleShape, ambientColor = capsuleShadow, spotColor = capsuleShadow)
+                    .background(colors.surface.copy(.98f), CircleShape)
+                    .border(1.dp, colors.outlineVariant, CircleShape).padding(4.dp)
             ) {
                 val width = maxWidth / 3
-                val left by animateDpAsState(width * vm.tab, spring(stiffness = 490f), label = "tab")
-                Box(Modifier.offset { IntOffset(left.roundToPx(), 0) }.width(width).fillMaxHeight().background(colors.primaryContainer, CircleShape))
+                val left by animateDpAsState(width * vm.tab, spring(stiffness = 520f), label = "tab")
+                Box(
+                    Modifier.offset { IntOffset(left.roundToPx(), 0) }.width(width).fillMaxHeight()
+                        .background(colors.primaryContainer, CircleShape)
+                        .border(0.8.dp, colors.outlineVariant, CircleShape)
+                )
                 Row(Modifier.fillMaxSize()) {
                     names.forEachIndexed { i, name ->
                         val selected = vm.tab == i
-                        val tint by animateColorAsState(if (selected) colors.primary else colors.onSurfaceVariant, label = "icon")
+                        val tint by animateColorAsState(if (selected) colors.onSurface else colors.onSurfaceVariant, label = "icon")
                         Column(
                             Modifier.weight(1f).fillMaxHeight().clip(CircleShape)
                                 .selectable(selected, role = Role.Tab) { vm.switch(i) },
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
                         ) {
-                            Icon(if (selected) active[i] else icons[i], null, Modifier.size(25.dp), tint = tint)
-                            Text(name, color = tint, fontSize = 11.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
+                            Icon(if (selected) active[i] else icons[i], null, Modifier.size(21.dp), tint = tint)
+                            Text(
+                                name,
+                                color = tint,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                            )
                         }
                     }
                 }
             }
             AnimatedVisibility(vm.tab != 2, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
                 Box(
-                    Modifier.size(58.dp).shadow(4.dp, CircleShape).background(sky, CircleShape).clip(CircleShape)
-                        .clickable(role = Role.Button) { vm.edit(Entry(vm.album)) }, contentAlignment = Alignment.Center
+                    Modifier.size(56.dp)
+                        .shadow(6.dp, CircleShape, ambientColor = capsuleShadow, spotColor = capsuleShadow)
+                        .background(colors.primary, CircleShape).clip(CircleShape)
+                        .clickable(role = Role.Button) { vm.edit(Entry(vm.album)) },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.Edit, if (vm.album) "添加专辑" else "添加演出", Modifier.size(26.dp), tint = Color.White)
+                    Icon(
+                        Icons.Rounded.Edit,
+                        if (vm.album) "添加专辑" else "添加演出",
+                        Modifier.size(23.dp),
+                        tint = colors.onPrimary
+                    )
                 }
             }
         }
@@ -235,10 +255,17 @@ class MainActivity : ComponentActivity() {
 @Composable private fun IdlePane(album: Boolean) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         MusicPaper(Modifier.fillMaxSize())
-        Surface(shape = CircleShape, color = Color(0x660F405B)) {
+        Surface(
+            shape = CircleShape,
+            color = colors.surface,
+            border = BorderStroke(1.dp, colors.outlineVariant)
+        ) {
             Text(
                 if (album) "选择一张专辑查看详情" else "选择一场演出查看详情",
-                Modifier.padding(horizontal = 18.dp, vertical = 8.dp), color = Color.White, fontSize = 14.sp
+                Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                color = colors.onSurfaceVariant,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium
             )
         }
     }

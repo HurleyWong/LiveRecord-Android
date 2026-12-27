@@ -55,15 +55,16 @@ private fun digits(i: Int) = i.toString().padStart(2,'0')
             val compact=maxHeight<305.dp
             Box(Modifier.fillMaxSize().clickable(interactionSource=null,indication=null,onClick=cancel))
             Surface(Modifier.widthIn(max=520.dp).fillMaxWidth().semantics { paneTitle=title },
-                color=colors.surfaceContainerHigh,shape=RoundedCornerShape(topStart=24.dp,topEnd=24.dp)) {
-                Column(Modifier.padding(horizontal=14.dp).padding(top=if(compact)0.dp else 8.dp,bottom=if(compact)6.dp else 16.dp),
+                color=colors.surfaceContainerHigh,shape=RoundedCornerShape(topStart=24.dp,topEnd=24.dp),
+                border=BorderStroke(1.dp,colors.outlineVariant)) {
+                Column(Modifier.padding(horizontal=16.dp).padding(top=if(compact)0.dp else 10.dp,bottom=if(compact)8.dp else 18.dp),
                     horizontalAlignment=Alignment.CenterHorizontally) {
                     if(!compact) Box(Modifier.size(36.dp,4.dp).background(colors.outlineVariant,CircleShape))
-                    Row(Modifier.fillMaxWidth().heightIn(min=50.dp).padding(start=7.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Text(title,Modifier.weight(1f),fontSize=19.sp,fontWeight=FontWeight.SemiBold)
+                    Row(Modifier.fillMaxWidth().heightIn(min=50.dp).padding(start=4.dp),verticalAlignment=Alignment.CenterVertically) {
+                        Text(title,Modifier.weight(1f),fontSize=18.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-0.3).sp)
                         if(!choice.album) {
-                            TextButton({choice.calendar=!choice.calendar}) {
-                                Text(if(choice.calendar)"返回时间" else "选择年月日")
+                            TextButton({choice.calendar=!choice.calendar},shape=pillShape) {
+                                Text(if(choice.calendar)"返回时间" else "选择年月日",color=accentBlue,fontWeight=FontWeight.Medium)
                             }
                         }
                         Tool(Icons.Rounded.Close,"取消",colors.onSurfaceVariant,action=cancel)
@@ -71,7 +72,8 @@ private fun digits(i: Int) = i.toString().padStart(2,'0')
                     key(choice.calendar,rows) {
                         Box(Modifier.fillMaxWidth().height((NumberPicker.DEFAULT_SIZE_PER_COUNT*rows).dp),
                             contentAlignment=Alignment.Center) {
-                            Box(Modifier.fillMaxWidth().height(42.dp).background(colors.surfaceVariant,RoundedCornerShape(11.dp)))
+                            Box(Modifier.fillMaxWidth().height(42.dp).background(colors.surfaceVariant,RoundedCornerShape(11.dp))
+                                .border(0.8.dp,colors.outlineVariant,RoundedCornerShape(11.dp)))
                             Row(Modifier.fillMaxSize(),verticalAlignment=Alignment.CenterVertically) {
                                 if(choice.calendar) {
                                     Wheel("年",1,9999,date.year,rows,.4f,{"${it}年"}) {
@@ -105,13 +107,12 @@ private fun digits(i: Int) = i.toString().padStart(2,'0')
                     Button(onClick={
                         if(!choice.album && choice.calendar) choice.calendar=false
                         else done(choice.pending.withSecond(0).withNano(0))
-                    },modifier=Modifier.fillMaxWidth().heightIn(min=50.dp),
-                        colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF148EDA),contentColor=Color.White)) {
+                    },modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),shape=pillShape) {
                         Text(when {
                             choice.album -> "确定  "+fullDay.format(date)
                             choice.calendar -> "选择时间  "+fullDay.format(date)
                             else -> "确定  "+fullDay.format(date)+"  "+clock.format(moment)
-                        },fontSize=16.sp,fontWeight=FontWeight.SemiBold)
+                        },fontSize=15.5.sp,fontWeight=FontWeight.Medium,style=tnumStyle)
                     }
                 }
             }

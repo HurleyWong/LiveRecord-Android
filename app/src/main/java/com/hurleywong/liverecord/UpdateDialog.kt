@@ -5,6 +5,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -94,7 +95,7 @@ private const val CREATE_TOKEN =
         is UpdateScreen.Error -> "更新未完成"
     }
     AlertDialog(
-        onDismissRequest = updates::close, shape = bubble, containerColor = colors.surfaceContainerHigh,
+        onDismissRequest = updates::close, shape = dialogShape, tonalElevation = 0.dp, containerColor = colors.surfaceContainerHigh,
         properties = DialogProperties(securePolicy = if (access) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit),
         icon = {
             Glyph(
@@ -105,7 +106,11 @@ private const val CREATE_TOKEN =
                     state is UpdateScreen.Ready || state is UpdateScreen.Installing -> Icons.Rounded.CheckCircle
                     else -> Icons.Rounded.SystemUpdate
                 },
-                if (access) tones[2] else tones[0],
+                when {
+                    state is UpdateScreen.Error -> colors.error
+                    state is UpdateScreen.Ready || state is UpdateScreen.Installing || access -> tones[2]
+                    else -> tones[0]
+                },
                 44.dp
             )
         },
@@ -118,15 +123,21 @@ private const val CREATE_TOKEN =
                 when (state) {
                     is UpdateScreen.Access -> {
                         Text(state.warning ?: "授权后，可在应用内检查并下载私有仓库的更新。", color = colors.onSurface)
-                        OutlinedButton({ open(GitHubReleases.WEB + "/latest") }, Modifier.fillMaxWidth()) {
-                            Text("直接查看 GitHub 发布页")
+                        OutlinedButton(
+                            { open(GitHubReleases.WEB + "/latest") },
+                            Modifier.fillMaxWidth(),
+                            shape = pillShape,
+                            border = BorderStroke(1.dp, colors.outlineVariant)
+                        ) {
+                            Text("直接查看 GitHub 发布页", color = colors.onSurface)
                         }
-                        HorizontalDivider()
+                        HorizontalDivider(thickness = 0.8.dp, color = colors.outlineVariant)
                         Text("创建细粒度令牌时，仅选择 LiveRecord-Android 仓库，将 Contents 设为只读。")
-                        TextButton({ open(CREATE_TOKEN) }) { Text("前往 GitHub 创建令牌") }
+                        TextButton({ open(CREATE_TOKEN) }, shape = pillShape) { Text("前往 GitHub 创建令牌", color = accentBlue) }
                         OutlinedTextField(
                             token, { token = it.trim().take(256) }, Modifier.fillMaxWidth(),
                             label = { Text("细粒度访问令牌") }, singleLine = true,
+                            shape = inputShape, colors = openUIFieldColors(),
                             visualTransformation = PasswordVisualTransformation(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                             isError = token.isNotBlank() && !valid
@@ -156,7 +167,7 @@ private const val CREATE_TOKEN =
                             }
                             Muted("下载并校验通过后将直接调起系统安装器，安装完成后自动删除安装包。", lines = 3)
                         }
-                        TextButton({ open(release.page) }) { Text("在 GitHub 查看") }
+                        TextButton({ open(release.page) }, shape = pillShape) { Text("在 GitHub 查看", color = accentBlue) }
                     }
                     is UpdateScreen.Downloading -> {
                         LinearProgressIndicator(progress = { state.percent / 100f }, modifier = Modifier.fillMaxWidth())
@@ -177,33 +188,38 @@ private const val CREATE_TOKEN =
                     }
                     is UpdateScreen.Error -> {
                         Text(state.reason)
-                        TextButton({ open(GitHubReleases.WEB + "/latest") }) { Text("在 GitHub 查看") }
+                        TextButton({ open(GitHubReleases.WEB + "/latest") }, shape = pillShape) { Text("在 GitHub 查看", color = accentBlue) }
                     }
                 }
             }
         },
         confirmButton = {
             when {
-                access -> Button({ updates.check(token) }, enabled = valid) { Text("保存并检查") }
-                newer && result?.digest != null -> Button({ updates.download(result) }) { Text("下载并安装") }
-                state is UpdateScreen.NeedPermission -> Button({ launchInstaller(state.release, state.file) }) { Text("前往授权") }
-                state is UpdateScreen.Ready -> Button({ launchInstaller(state.release, state.file) }) { Text("立即安装") }
-                state is UpdateScreen.Installing -> Button({ launchInstaller(state.release, state.file) }) { Text("重新调起安装") }
-                state is UpdateScreen.Error -> Button({ updates.check() }) { Text("重新检查") }
-                !loading -> Button(updates::close) { Text("完成") }
+                access -> Button({ updates.check(token) }, enabled = valid, shape = pillShape) { Text("保存并检查") }
+                newer && result?.digest != null -> Button({ updates.download(result) }, shape = pillShape) { Text("下载并安装") }
+                state is UpdateScreen.NeedPermission -> Button({ launchInstaller(state.release, state.file) }, shape = pillShape) { Text("前往授权") }
+                state is UpdateScreen.Ready -> Button({ launchInstaller(state.release, state.file) }, shape = pillShape) { Text("立即安装") }
+                state is UpdateScreen.Installing -> Button({ launchInstaller(state.release, state.file) }, shape = pillShape) { Text("重新调起安装") }
+                state is UpdateScreen.Error -> Button({ updates.check() }, shape = pillShape) { Text("重新检查") }
+                !loading -> Button(updates::close, shape = pillShape) { Text("完成") }
             }
         },
         dismissButton = {
             if (loading || access || newer || state is UpdateScreen.NeedPermission ||
                 state is UpdateScreen.Ready || state is UpdateScreen.Installing || state is UpdateScreen.Error
             ) {
-                TextButton(updates::close) {
+                OutlinedButton(
+                    updates::close,
+                    shape = pillShape,
+                    border = BorderStroke(1.dp, colors.outlineVariant)
+                ) {
                     Text(
                         when {
                             newer -> "稍后"
                             state is UpdateScreen.Installing -> "取消并清理"
                             else -> "取消"
-                        }
+                        },
+                        color = colors.onSurface
                     )
                 }
             }

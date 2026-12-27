@@ -216,14 +216,15 @@ internal fun ConcertSearchScreen(
         Line(0)
         Column(
             Modifier.weight(1f).background(colors.background).verticalScroll(rememberScrollState())
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Block("输入任意已知线索") {
                 Column(
-                    Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    val fieldColors = openUIFieldColors()
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             value = artist,
@@ -232,7 +233,8 @@ internal fun ConcertSearchScreen(
                             label = { Text("歌手 / 艺人") },
                             placeholder = { Text("如：陈奕迅") },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = inputShape,
+                            colors = fieldColors,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                         )
                         OutlinedTextField(
@@ -242,7 +244,8 @@ internal fun ConcertSearchScreen(
                             label = { Text("城市 / 地点") },
                             placeholder = { Text("如：杭州") },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = inputShape,
+                            colors = fieldColors,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                         )
                     }
@@ -254,7 +257,8 @@ internal fun ConcertSearchScreen(
                             label = { Text("演唱会名称 / 关键词") },
                             placeholder = { Text("选填，如：嘉年华") },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = inputShape,
+                            colors = fieldColors,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next)
                         )
                         OutlinedTextField(
@@ -264,7 +268,8 @@ internal fun ConcertSearchScreen(
                             label = { Text("年份 / 日期") },
                             placeholder = { Text("如：2024") },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = inputShape,
+                            colors = fieldColors,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(onSearch = { runSearch() })
                         )
@@ -273,16 +278,16 @@ internal fun ConcertSearchScreen(
                         onClick = ::runSearch,
                         enabled = !loading && !applying && !currentQuery().isBlank,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp),
-                        shape = bubble
+                        shape = pillShape
                     ) {
                         if (loading) {
                             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onPrimary)
                             Spacer(Modifier.width(8.dp))
-                            Text("正在全网检索…")
+                            Text("正在全网检索…", fontWeight = FontWeight.Medium)
                         } else {
-                            Icon(Icons.Rounded.TravelExplore, null, Modifier.size(19.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (session.posterOnly) "搜索官方海报" else "联网搜索演出与海报")
+                            Icon(Icons.Rounded.TravelExplore, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(7.dp))
+                            Text(if (session.posterOnly) "搜索官方海报" else "联网搜索演出与海报", fontWeight = FontWeight.Medium)
                         }
                     }
                     if (error.isNotBlank()) Text(error, color = colors.error, fontSize = 13.sp)
@@ -321,16 +326,18 @@ internal fun ConcertSearchScreen(
                                 OutlinedButton(
                                     onClick = ::loadMorePosters,
                                     enabled = !loadingMorePosters && !applying,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = pillShape,
+                                    border = BorderStroke(1.dp, colors.outlineVariant)
                                 ) {
                                     if (loadingMorePosters) {
                                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                                         Spacer(Modifier.width(8.dp))
-                                        Text("正在加载更多海报…")
+                                        Text("正在加载更多海报…", color = colors.onSurface)
                                     } else {
-                                        Icon(Icons.Rounded.AddPhotoAlternate, null, Modifier.size(18.dp))
+                                        Icon(Icons.Rounded.AddPhotoAlternate, null, Modifier.size(18.dp), tint = colors.onSurface)
                                         Spacer(Modifier.width(6.dp))
-                                        Text("加载更多海报")
+                                        Text("加载更多海报", color = colors.onSurface)
                                     }
                                 }
                             }
@@ -363,8 +370,12 @@ internal fun ConcertSearchScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Muted("点图可双指缩放查看大图", lines = 1)
-                                        TextButton({ expandPosterGrid = !expandPosterGrid }) {
-                                            Text(if (expandPosterGrid) "收起为横滑" else "展开全部 (${posters.size})")
+                                        TextButton({ expandPosterGrid = !expandPosterGrid }, shape = pillShape) {
+                                            Text(
+                                                if (expandPosterGrid) "收起为横滑" else "展开全部 (${posters.size})",
+                                                color = accentBlue,
+                                                fontWeight = FontWeight.Medium
+                                            )
                                         }
                                     }
                                     if (expandPosterGrid) {
@@ -383,9 +394,11 @@ internal fun ConcertSearchScreen(
                                                 OutlinedButton(
                                                     onClick = ::loadMorePosters,
                                                     enabled = !loadingMorePosters && !applying,
-                                                    modifier = Modifier.fillMaxWidth()
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    shape = pillShape,
+                                                    border = BorderStroke(1.dp, colors.outlineVariant)
                                                 ) {
-                                                    Text(if (loadingMorePosters) "正在加载更多海报…" else "加载更多海报")
+                                                    Text(if (loadingMorePosters) "正在加载更多海报…" else "加载更多海报", color = colors.onSurface)
                                                 }
                                             }
                                         }
@@ -410,6 +423,7 @@ internal fun ConcertSearchScreen(
                                                         Modifier.width(96.dp).height(138.dp)
                                                             .clip(RoundedCornerShape(10.dp))
                                                             .background(colors.surfaceVariant)
+                                                            .border(1.dp, colors.outlineVariant, RoundedCornerShape(10.dp))
                                                             .clickable(enabled = !loadingMorePosters) { loadMorePosters() },
                                                         contentAlignment = Alignment.Center
                                                     ) {
@@ -418,10 +432,10 @@ internal fun ConcertSearchScreen(
                                                         } else {
                                                             Column(
                                                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                                verticalArrangement = Arrangement.spacedBy(5.dp)
                                                             ) {
-                                                                Icon(Icons.Rounded.AddPhotoAlternate, null, tint = colors.primary)
-                                                                Text("加载更多", fontSize = 12.sp, color = colors.primary)
+                                                                Icon(Icons.Rounded.AddPhotoAlternate, null, tint = accentBlue)
+                                                                Text("加载更多", fontSize = 12.sp, color = accentBlue, fontWeight = FontWeight.Medium)
                                                             }
                                                         }
                                                     }
@@ -448,34 +462,23 @@ internal fun ConcertSearchScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        Surface(shape = RoundedCornerShape(6.dp), color = colors.primary.copy(.12f)) {
-                                            Text(
-                                                item.sourceLabel,
-                                                Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                fontSize = 11.sp,
-                                                color = colors.primary,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                        }
+                                        Badge(
+                                            item.sourceLabel,
+                                            fg = accentBlue,
+                                            bg = accentBlue.copy(alpha = if (night) .16f else .10f)
+                                        )
                                         if (d.status.isNotBlank()) {
-                                            Surface(shape = RoundedCornerShape(6.dp), color = colors.surfaceVariant) {
-                                                Text(
-                                                    d.status,
-                                                    Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                    fontSize = 11.sp,
-                                                    color = colors.onSurfaceVariant
-                                                )
-                                            }
+                                            Badge(d.status)
                                         }
                                         if (item.detailHint.isNotBlank()) {
                                             Muted(item.detailHint, Modifier.weight(1f), lines = 1)
                                         }
                                     }
-                                    Text(d.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(d.title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp)
                                     if (d.artist.isNotBlank()) Muted("艺人：${d.artist}", lines = 1)
                                     val place = listOf(d.city, d.venue).filter(String::isNotBlank).joinToString(" · ")
                                     if (place.isNotBlank()) Text(place, fontSize = 14.sp, color = colors.onSurface)
-                                    if (activeDate.isNotBlank()) Text("时间：$activeDate", fontSize = 14.sp, color = colors.primary)
+                                    if (activeDate.isNotBlank()) Text("时间：$activeDate", fontSize = 14.sp, color = accentBlue, style = tnumStyle)
                                     if (item.candidateDates.size > 1) {
                                         Row(
                                             Modifier.horizontalScroll(rememberScrollState()),
@@ -509,13 +512,14 @@ internal fun ConcertSearchScreen(
                                         }
                                     }
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        FilledTonalButton(
+                                        Button(
                                             onClick = { applyCandidate(item) },
-                                            enabled = !applying && !loading
+                                            enabled = !applying && !loading,
+                                            shape = pillShape
                                         ) {
-                                            Icon(Icons.Rounded.AutoFixHigh, null, Modifier.size(17.dp))
+                                            Icon(Icons.Rounded.AutoFixHigh, null, Modifier.size(16.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text("填入表单")
+                                            Text("填入表单", fontWeight = FontWeight.Medium)
                                         }
                                     }
                                 }
@@ -597,11 +601,16 @@ private fun PosterTile(
         value = loaded
         if (loaded == null) failed = true
     }
+    val shape = RoundedCornerShape(10.dp)
     Box(
         modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(shape)
             .background(colors.surfaceVariant)
-            .then(if (selected) Modifier.border(2.5.dp, colors.primary, RoundedCornerShape(10.dp)) else Modifier)
+            .border(
+                width = if (selected) 2.5.dp else 0.8.dp,
+                color = if (selected) accentBlue else colors.outlineVariant,
+                shape = shape
+            )
             .clickable(onClick = onPreview),
         contentAlignment = Alignment.Center
     ) {
@@ -635,7 +644,7 @@ private fun PosterTile(
                 if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                 if (selected) "已选中海报" else "选中此海报",
                 Modifier.size(20.dp),
-                tint = if (selected) colors.primary else Color.White.copy(.9f)
+                tint = if (selected) accentBlue else Color.White.copy(.9f)
             )
         }
     }
@@ -789,6 +798,8 @@ private fun PosterLightboxDialog(
                     OutlinedButton(
                         onClick = { if (index > 0) onNavigate(index - 1) },
                         enabled = index > 0,
+                        shape = pillShape,
+                        border = BorderStroke(1.dp, Color.White.copy(if (index > 0) .35f else .15f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "上一张", Modifier.size(20.dp))
@@ -797,15 +808,21 @@ private fun PosterLightboxDialog(
                     Button(
                         onClick = { onUse(poster) },
                         modifier = Modifier.weight(1f),
-                        shape = bubble
+                        shape = pillShape,
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color.White,
+                            contentColor = Color(0xFF0D0D0D)
+                        )
                     ) {
                         Icon(Icons.Rounded.Check, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (selectedPosterId == poster.id) "已选中 · 使用此海报" else "使用这张海报")
+                        Text(if (selectedPosterId == poster.id) "已选中 · 使用此海报" else "使用这张海报", fontWeight = FontWeight.SemiBold)
                     }
                     OutlinedButton(
                         onClick = { if (index < posters.lastIndex) onNavigate(index + 1) },
                         enabled = index < posters.lastIndex,
+                        shape = pillShape,
+                        border = BorderStroke(1.dp, Color.White.copy(if (index < posters.lastIndex) .35f else .15f)),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
                     ) {
                         Text("下一张")

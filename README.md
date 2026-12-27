@@ -2,12 +2,21 @@
 
 个人演出票夹和专辑收藏工具，基于 [LiveRecord iOS](https://github.com/HurleyWong/LiveRecord/tree/16bc016950bb39ab738fed6157b18536f726efaf) 的交互、图标和数据结构，用 Kotlin 与 Jetpack Compose 实现。
 
-[下载 v0.0.15 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.15) · Android 8.0 及以上 · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
+[下载 v0.0.16 安装包](https://github.com/HurleyWong/LiveRecord-Android/releases/tag/v0.0.16) · Android 8.0 及以上 · 本地 SQLite · 离线截图识别可用，联网搜索演出与海报、AI 视觉识别、导入链接与匹配在线曲库需要联网
 
 <p>
   <img src="docs/outer.png" height="400" alt="外屏票夹">
   <img src="docs/inner.png" height="400" alt="内屏列表与详情">
 </p>
+
+## 0.0.16 更新
+
+- 全新应用图标：将设置页「关于 LiveRecord」的双层蓝调演出票根 + 声波图标正式作为应用桌面图标，新增 Android 自适应图标（Adaptive Icon）与 Material You 单色主题图标，同步更新无海报分享卡默认图标。
+- 参考 [thesysdev/openui](https://github.com/thesysdev/openui) 设计语言全面焕新界面：
+  - 浅色 / 深色双主题切换为高对比中性墨色与纯净画布体系（深色模式告别偏蓝底色），全站卡片统一为 1dp 极细描边与轻量层次。
+  - 状态筛选条与设置页外观切换升级为 OpenUI 分段胶囊控件（SegmentedControl），底部悬浮导航与主操作按钮同步重构为高对比胶囊样式。
+  - 票夹列表海报改用圆角竖版缩略图展示完整画面，状态与来源标签统一为柔和浅底徽章（Badge），日期、金额与统计数字采用等宽对齐数字（tabular figures），统计分布新增比例进度条。
+  - 统一编辑页、联网搜索、海报预览、日期滚轮、AI 识别与更新弹窗的输入框、圆角胶囊按钮与弹窗视觉语言。
 
 ## 0.0.15 更新
 

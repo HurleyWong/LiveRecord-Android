@@ -27,7 +27,7 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot: () -> Unit) {
     val ctx = LocalContext.current
     val album = draft.album
     AlertDialog(
-        onDismissRequest = vm::closeImport, shape = RoundedCornerShape(23.dp),
+        onDismissRequest = vm::closeImport, shape = dialogShape, tonalElevation = 0.dp,
         containerColor = colors.surfaceContainerHigh,
         icon = {
             if (preview == null) Glyph(
@@ -64,8 +64,8 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot: () -> Unit) {
                             else "纷玩岛、猫眼支持截取「演出详情 / 我的订单 / 电子票」或长图识别（${vm.visionConfig.summary}）。",
                             lines = 5
                         )
-                        FilledTonalButton({ keyboard?.hide(); chooseScreenshot() }, Modifier.fillMaxWidth()) {
-                            Icon(Icons.Rounded.DocumentScanner, null, Modifier.size(20.dp))
+                        FilledTonalButton({ keyboard?.hide(); chooseScreenshot() }, Modifier.fillMaxWidth(), shape = pillShape) {
+                            Icon(Icons.Rounded.DocumentScanner, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text("选择截图")
                         }
@@ -78,14 +78,14 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot: () -> Unit) {
                                     keyboard?.hide()
                                     vm.closeImport()
                                     vm.openConcertSearch(posterOnly = false)
-                                }) { Text("联网搜索演出与海报") }
+                                }, shape = pillShape) { Text("联网搜索演出与海报", color = accentBlue) }
                                 TextButton({
                                     keyboard?.hide()
                                     vm.visionDialogOpen = true
-                                }) { Text(if (vm.visionConfig.active) "AI 识别已开启" else "配置 AI 识别") }
+                                }, shape = pillShape) { Text(if (vm.visionConfig.active) "AI 识别已开启" else "配置 AI 识别", color = accentBlue) }
                             }
                         }
-                        HorizontalDivider()
+                        HorizontalDivider(thickness = 0.8.dp, color = colors.outlineVariant)
                     }
                     Text(
                         when {
@@ -99,11 +99,8 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot: () -> Unit) {
                             vm.link = it.take(8192)
                             vm.linkError = ""
                         }, Modifier.fillMaxWidth(), minLines = 3, maxLines = 5, readOnly = vm.loadingLink,
-                        label = { Text("粘贴链接或分享文字") }, shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            unfocusedBorderColor = colors.outlineVariant,
-                            focusedBorderColor = colors.primary, unfocusedContainerColor = colors.surfaceVariant
-                        )
+                        label = { Text("粘贴链接或分享文字") }, shape = inputShape,
+                        colors = openUIFieldColors()
                     )
                     if (vm.loadingLink) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -152,11 +149,13 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot: () -> Unit) {
                         } else {
                             OutlinedButton(
                                 onClick = vm::enrichCurrentPreview,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = pillShape,
+                                border = BorderStroke(1.dp, colors.outlineVariant)
                             ) {
-                                Icon(Icons.Rounded.TravelExplore, null, Modifier.size(18.dp))
+                                Icon(Icons.Rounded.TravelExplore, null, Modifier.size(18.dp), tint = colors.onSurface)
                                 Spacer(Modifier.width(6.dp))
-                                Text("全网匹配信息与官方海报")
+                                Text("全网匹配信息与官方海报", color = colors.onSurface)
                             }
                         }
                     } else if (!vm.priceOnly) Muted("未获取到图片，可在编辑页手动选择。", lines = 2)
@@ -167,7 +166,7 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot: () -> Unit) {
                     if (data.dateText.isNotBlank()) Text(data.dateText, color = colors.onSurface)
                     if (!album && !vm.priceOnly) {
                         if (data.seat.isNotBlank()) Text("座位：${data.seat}", color = colors.onSurface)
-                        if (data.paidPrice.isNotBlank()) Text("实付：¥${data.paidPrice}", color = colors.primary)
+                        if (data.paidPrice.isNotBlank()) Text("实付：¥${data.paidPrice}", color = accentBlue, style = tnumStyle)
                         val meta = listOf(data.category, data.status).filter(String::isNotBlank).joinToString(" · ")
                         if (meta.isNotBlank()) Muted(meta)
                     }
@@ -193,6 +192,7 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot: () -> Unit) {
                         OutlinedTextField(
                             vm.importFace, { vm.importFace = it.trim().take(12) }, Modifier.fillMaxWidth(),
                             label = { Text("售卖票价（元）") }, singleLine = true, isError = !validPrice(vm.importFace),
+                            shape = inputShape, colors = openUIFieldColors(),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                         )
                         Muted(
@@ -215,23 +215,31 @@ fun ImportDialog(vm: Journal, draft: Entry, chooseScreenshot: () -> Unit) {
         confirmButton = {
             if (preview != null) Button(
                 { vm.applyPreview() },
+                shape = pillShape,
                 enabled = !vm.enrichingPreview && validPrice(vm.importFace) && (!vm.priceOnly || vm.importFace.isNotBlank())
             ) {
                 Text(if (vm.priceOnly) "填入票价" else "填入表单")
             }
             else if (!album && !vm.readingScreenshot && TicketText.miniLink(vm.link) == vm.link.trim())
-                Button({ keyboard?.hide(); chooseScreenshot() }, enabled = !vm.loadingLink) { Text("选择截图") }
+                Button({ keyboard?.hide(); chooseScreenshot() }, shape = pillShape, enabled = !vm.loadingLink) { Text("选择截图") }
             else if (!vm.readingScreenshot) Button(
                 { keyboard?.hide(); vm.parseLink() },
+                shape = pillShape,
                 enabled = vm.link.isNotBlank() && !vm.loadingLink
             ) { Text("解析") }
         },
         dismissButton = {
-            if (preview?.screenshot == true) TextButton({
+            if (preview?.screenshot == true) OutlinedButton({
                 vm.resetPreview(); chooseScreenshot()
-            }, enabled = !vm.enrichingPreview) { Text("重选截图") }
-            else if (preview != null) TextButton(vm::resetPreview) { Text("重新输入") }
-            else TextButton(vm::closeImport) { Text("取消") }
+            }, shape = pillShape, border = BorderStroke(1.dp, colors.outlineVariant), enabled = !vm.enrichingPreview) {
+                Text("重选截图", color = colors.onSurface)
+            }
+            else if (preview != null) OutlinedButton(vm::resetPreview, shape = pillShape, border = BorderStroke(1.dp, colors.outlineVariant)) {
+                Text("重新输入", color = colors.onSurface)
+            }
+            else OutlinedButton(vm::closeImport, shape = pillShape, border = BorderStroke(1.dp, colors.outlineVariant)) {
+                Text("取消", color = colors.onSurface)
+            }
         }
     )
 }

@@ -42,7 +42,7 @@ internal fun BatchImportScreen(vm: Journal, state: BatchImportState, close: () -
     Column(Modifier.fillMaxSize().background(colors.surface)) {
         Bar(state.title, back = { if (!busy) close() }) {
             if (!busy && state.items.isNotEmpty() && state.items.any { it.picture == null && it.imageUrl.isBlank() }) {
-                TextButton(vm::enrichBatchCandidates) { Text("匹配海报") }
+                TextButton(vm::enrichBatchCandidates, shape = pillShape) { Text("匹配海报", color = accentBlue) }
             }
         }
         Line(0)
@@ -131,54 +131,15 @@ internal fun BatchImportScreen(vm: Journal, state: BatchImportState, close: () -
                                 }.joinToString("  ·  ")
                                 if (details.isNotBlank()) Muted(details, lines = 2)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Surface(shape = RoundedCornerShape(6.dp), color = colors.primary.copy(.12f)) {
-                                        Text(
-                                            item.sourceLabel,
-                                            Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                            fontSize = 11.sp,
-                                            color = colors.primary
-                                        )
-                                    }
-                                    if (data.status.isNotBlank()) {
-                                        Surface(shape = RoundedCornerShape(6.dp), color = colors.surfaceVariant) {
-                                            Text(
-                                                data.status,
-                                                Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                fontSize = 11.sp,
-                                                color = colors.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    if (item.tag.isNotBlank()) {
-                                        Surface(shape = RoundedCornerShape(6.dp), color = colors.error.copy(.12f)) {
-                                            Text(
-                                                item.tag,
-                                                Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                fontSize = 11.sp,
-                                                color = colors.error
-                                            )
-                                        }
-                                    }
-                                    if (item.duplicate) {
-                                        Surface(shape = RoundedCornerShape(6.dp), color = colors.surfaceVariant) {
-                                            Text(
-                                                "票夹已有",
-                                                Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                fontSize = 11.sp,
-                                                color = colors.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-                                    if (data.city.isBlank()) {
-                                        Surface(shape = RoundedCornerShape(6.dp), color = colors.error.copy(.12f)) {
-                                            Text(
-                                                "缺城市（导入后可补填）",
-                                                Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                fontSize = 11.sp,
-                                                color = colors.error
-                                            )
-                                        }
-                                    }
+                                    Badge(
+                                        item.sourceLabel,
+                                        fg = accentBlue,
+                                        bg = accentBlue.copy(alpha = if (night) .16f else .10f)
+                                    )
+                                    if (data.status.isNotBlank()) Badge(data.status)
+                                    if (item.tag.isNotBlank()) Badge(item.tag, fg = colors.error, bg = colors.error.copy(.12f))
+                                    if (item.duplicate) Badge("票夹已有")
+                                    if (data.city.isBlank()) Badge("缺城市（导入后可补填）", fg = colors.error, bg = colors.error.copy(.12f))
                                 }
                             }
                         }
@@ -192,12 +153,17 @@ internal fun BatchImportScreen(vm: Journal, state: BatchImportState, close: () -
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            OutlinedButton(onClick = close, enabled = !busy) { Text("取消") }
+            OutlinedButton(
+                onClick = close,
+                enabled = !busy,
+                shape = pillShape,
+                border = BorderStroke(1.dp, colors.outlineVariant)
+            ) { Text("取消", color = colors.onSurface) }
             Button(
                 onClick = vm::saveSelectedBatch,
                 enabled = !busy && state.selectedIds.isNotEmpty(),
                 modifier = Modifier.weight(1f),
-                shape = bubble
+                shape = pillShape
             ) { Text("导入已选 (${state.selectedIds.size})") }
         }
     }

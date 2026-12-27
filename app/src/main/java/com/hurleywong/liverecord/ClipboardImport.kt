@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.SharedPreferences
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.ConfirmationNumber
@@ -124,15 +125,15 @@ internal class ClipboardLinks(private val prefs:SharedPreferences) {
         vm.clipboardLinks.handled(current)
         offer=null
     }
-    AlertDialog(onDismissRequest=::dismiss,shape=bubble,containerColor=colors.surfaceContainerHigh,
+    AlertDialog(onDismissRequest=::dismiss,shape=dialogShape,tonalElevation=0.dp,containerColor=colors.surfaceContainerHigh,
         icon={Glyph(if(album) Icons.Rounded.Album else Icons.Rounded.ConfirmationNumber,
             if(album) tones[1] else tones[0],44.dp)},
         title={Title("新增"+kind+"？")},
         text={
             val message=if(item.mini) "剪贴板中有"+name+"小程序链接。\n请用微信中的演出详情页截图导入。"
                 else "剪贴板中有 $name 的"+kind+"链接。\n确认后联网读取，预览后再保存。"
-            Text(message,color=colors.onSurface,textAlign=TextAlign.Center)
+            Text(message,color=colors.onSurfaceVariant,textAlign=TextAlign.Center)
         },
-        confirmButton={Button({dismiss();vm.addFromClipboard(item)}) { Text("新增"+kind) }},
-        dismissButton={TextButton(::dismiss) { Text("暂不新增") }})
+        confirmButton={Button({dismiss();vm.addFromClipboard(item)},shape=pillShape) { Text("新增"+kind) }},
+        dismissButton={OutlinedButton(::dismiss,shape=pillShape,border=BorderStroke(1.dp,colors.outlineVariant)) { Text("暂不新增",color=colors.onSurface) }})
 }

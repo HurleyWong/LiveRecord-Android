@@ -513,13 +513,15 @@ internal fun MaoyanOrdersScreen(vm: Journal, close: () -> Unit) {
             ) {
                 OutlinedButton(
                     onClick = { webView?.loadUrl(MaoyanOrderParser.ORDER_LIST_URL) },
-                    enabled = !reading
-                ) { Text("订单页") }
+                    enabled = !reading,
+                    shape = pillShape,
+                    border = BorderStroke(1.dp, colors.outlineVariant)
+                ) { Text("订单页", color = colors.onSurface) }
                 Button(
                     onClick = ::readOrders,
                     enabled = !reading,
                     modifier = Modifier.weight(1f),
-                    shape = bubble
+                    shape = pillShape
                 ) {
                     if (reading) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = colors.onPrimary)
@@ -593,23 +595,10 @@ internal fun MaoyanOrdersScreen(vm: Journal, close: () -> Unit) {
                                 if (meta.isNotBlank()) Muted(meta, lines = 2)
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     if (order.statusLabel.isNotBlank()) {
-                                        Surface(
-                                            shape = RoundedCornerShape(6.dp),
-                                            color = (if (order.validPaid) colors.primary else colors.error).copy(.12f)
-                                        ) {
-                                            Text(
-                                                order.statusLabel,
-                                                Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                                fontSize = 11.sp,
-                                                color = if (order.validPaid) colors.primary else colors.error
-                                            )
-                                        }
+                                        val fg = if (order.validPaid) statusGreen else colors.error
+                                        Badge(order.statusLabel, fg = fg, bg = fg.copy(alpha = if (night) .16f else .11f))
                                     }
-                                    if (dup) {
-                                        Surface(shape = RoundedCornerShape(6.dp), color = colors.surfaceVariant) {
-                                            Text("票夹已有", Modifier.padding(horizontal = 7.dp, vertical = 2.dp), fontSize = 11.sp, color = colors.onSurfaceVariant)
-                                        }
-                                    }
+                                    if (dup) Badge("票夹已有")
                                 }
                             }
                         }
@@ -622,12 +611,17 @@ internal fun MaoyanOrdersScreen(vm: Journal, close: () -> Unit) {
                 Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton({ orders = null }, enabled = !importing) { Text("返回网页") }
+                OutlinedButton(
+                    { orders = null },
+                    enabled = !importing,
+                    shape = pillShape,
+                    border = BorderStroke(1.dp, colors.outlineVariant)
+                ) { Text("返回网页", color = colors.onSurface) }
                 Button(
                     onClick = ::doImport,
                     enabled = selectedIds.isNotEmpty() && !importing,
                     modifier = Modifier.weight(1f),
-                    shape = bubble
+                    shape = pillShape
                 ) { Text("导入已选 (${selectedIds.size})") }
             }
         }
